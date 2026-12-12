@@ -1,0 +1,160 @@
+import { useMemo, useReducer } from 'react';
+import { INITIAL_CUBES, WIN_CONDITIONS, generatePlayers } from '../../utils/constants.js';
+import logger from '../../utils/logger.js';
+import { useSocketEvent } from './useLatest.js';
+
+const defaultPlayers = () => generatePlayers(3, [], INITIAL_CUBES);
+
+export const initialGameState = {
+  board: {},
+  currentPlayer: 0,
+  players: defaultPlayers(),
+  selectedCube: null,
+  winner: null,
+  winningLine: [],
+  winCondition: WIN_CONDITIONS.DEFAULT,
+  invalidMoveMessage: '',
+  gameStarted: false,
+  // Online games: the turn deadline on this device's clock, or null
+  turnEndsAt: null
+};
+
+// A turn deadline on the server clock, converted to this device's clock
+export const toLocalDeadline = (gameState, serverTime, now = Date.now()) => {
+  if (typeof gameState?.turnEndsAt !== 'number') return null;
+  const offset = typeof serverTime === 'number' ? serverTime - now : 0;
+  return gameState.turnEndsAt - offset;
+};
+
+// Guard against a currentPlayer outside the player list
+const safeCurrentPlayer = (gameState) => {
+  const { currentPlayer, players } = gameState;
+  return typeof currentPlayer === 'number' && players && currentPlayer >= 0 && currentPlayer < players.length
+    ? currentPlayer
+    : 0;
+};
+
+export const gameReducer = (state, action) => {
+  switch (action.type) {
+    case 'set': {
+      const value = typeof action.value === 'function' ? action.value(state[action.key]) : action.value;
+      return Object.is(value, state[action.key]) ? state : { ...state, [action.key]: value };
+    }
+    case 'serverStarted': {
+      const { gameState, turnEndsAt } = action;
+      return {
+        ...state,
+        board: gameState.board,
+        currentPlayer: gameState.currentPlayer,
+        players: gameState.players,
+        winCondition: gameState.winCondition,
+        gameStarted: true,
+        winner: null,
+        winningLine: [],
+        selectedCube: null,
+        turnEndsAt
+      };
+    }
+    case 'serverUpdate': {
+      const { gameState, turnEndsAt } = action;
+      return {
+        ...state,
+        board: gameState.board,
+        currentPlayer: safeCurrentPlayer(gameState),
+        players: gameState.players,
+        // Cube selection is local UI state; any new server state ends it
+        selectedCube: null,
+        winner: gameState.winner || state.winner,
+        winningLine: gameState.winningLine || [],
+        turnEndsAt
+      };
+    }
+    case 'startLocal': {
+      const { config } = action;
+      return {
+        ...state,
+        players: config ? config.players : defaultPlayers(),
+        winCondition: config ? config.winCondition : state.winCondition,
+        board: {},
+        currentPlayer: 0,
+        selectedCube: null,
+        winner: null,
+        winningLine: [],
+        gameStarted: true
+      };
+    }
+    case 'reset':
+      return {
+        ...state,
+        board: {},
+        currentPlayer: 0,
+        players: defaultPlayers(),
+        selectedCube: null,
+        winner: null,
+        winningLine: [],
+        invalidMoveMessage: '',
+        gameStarted: false
+      };
+    default:
+      return state;
+  }
+};
+
+const SETTABLE = [
+  'board',
+  'currentPlayer',
+  'players',
+  'selectedCube',
+  'winner',
+  'winningLine',
+  'winCondition',
+  'invalidMoveMessage',
+  'gameStarted'
+];
+
+const setterName = (key) => `set${key[0].toUpperCase()}${key.slice(1)}`;
+
+/**
+ * The board and turn state, as one reducer. Online, it follows the server's
+ * broadcasts; locally, the Game component drives it through the setters.
+ */
+export const useGameState = (socket) => {
+  const [state, dispatch] = useReducer(gameReducer, initialGameState);
+
+  const actions = useMemo(() => {
+    const setters = Object.fromEntries(
+      SETTABLE.map((key) => [setterName(key), (value) => dispatch({ type: 'set', key, value })])
+    );
+    return {
+      ...setters,
+      startLocal: (config = null) => dispatch({ type: 'startLocal', config }),
+      reset: () => dispatch({ type: 'reset' })
+    };
+  }, []);
+
+  useSocketEvent(socket, 'roomJoined', ({ winCondition }) => {
+    if (winCondition) actions.setWinCondition(winCondition);
+  });
+
+  useSocketEvent(socket, 'gameStarted', ({ gameState, serverTime }) => {
+    logger.info('useGameState', 'Game started', { currentPlayer: gameState.currentPlayer });
+    dispatch({ type: 'serverStarted', gameState, turnEndsAt: toLocalDeadline(gameState, serverTime) });
+  });
+
+  useSocketEvent(socket, 'gameStateUpdate', ({ gameState, serverTime }) => {
+    if (safeCurrentPlayer(gameState) !== gameState.currentPlayer) {
+      logger.warn('useGameState', 'Adjusting invalid currentPlayer from server', {
+        serverCurrentPlayer: gameState.currentPlayer,
+        playersLength: gameState.players?.length
+      });
+    }
+    dispatch({ type: 'serverUpdate', gameState, turnEndsAt: toLocalDeadline(gameState, serverTime) });
+  });
+
+  useSocketEvent(socket, 'invalidMove', ({ message }) => {
+    actions.setInvalidMoveMessage(message);
+    setTimeout(() => actions.setInvalidMoveMessage(''), 2000);
+  });
+
+  return { ...state, ...actions };
+};

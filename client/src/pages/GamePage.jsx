@@ -6,9 +6,12 @@ import { loadGameState, loadRoomSession } from '../utils/sessionStorage';
 
 const GamePage = () => {
   const navigate = useNavigate();
-  const { gameStarted, isOnlineMode } = useGame();
+  const { gameStarted, isOnlineMode, isRestoringSession } = useGame();
 
   useEffect(() => {
+    // After a refresh, the saved game is being restored: wait for it
+    if (isRestoringSession) return;
+
     // If game is not started and user accessed this page directly,
     // check for saved session
     if (!gameStarted && !isOnlineMode) {
@@ -26,7 +29,7 @@ const GamePage = () => {
         navigate('/');
       }
     }
-  }, [gameStarted, isOnlineMode, navigate]);
+  }, [gameStarted, isOnlineMode, isRestoringSession, navigate]);
 
   // If user hasn't started a game, show loading
   if (!gameStarted) {

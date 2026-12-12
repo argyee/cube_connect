@@ -55,7 +55,8 @@ const Game = () => {
   const [, setHoveredCube] = useState(null);
   const [moveHistory, setMoveHistory] = useState([]);
   const [wasConnected, setWasConnected] = useState(isConnected);
-  const [gameStartTime, setGameStartTime] = useState(null);
+  // Set when a game begins on an empty board (not when returning to one in progress)
+  const [gameStartTime, setGameStartTime] = useState(() => (Object.keys(board).length === 0 ? Date.now() : null));
   const [showResetDialog, setShowResetDialog] = useState(false);
   const [showReturnHomeDialog, setShowReturnHomeDialog] = useState(false);
   const [showLeaveGameDialog, setShowLeaveGameDialog] = useState(false);
@@ -74,12 +75,6 @@ const Game = () => {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [winner, board]);
 
-  // Initialize game start time when game begins
-  useEffect(() => {
-    if (gameStartTime === null && Object.keys(board).length === 0) {
-      setGameStartTime(Date.now());
-    }
-  }, []);
   const [draggingCubeKey, setDraggingCubeKey] = useState(null);
   const { active, over } = useDndContext();
   const prevActiveRef = useRef(null);
