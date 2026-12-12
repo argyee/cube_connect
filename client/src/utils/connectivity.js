@@ -63,11 +63,11 @@ export const canMoveCube = (cubeKey, playerId, board) => {
     if (allRemainingCubes.length <= 1) return true;
 
     // Check if ALL remaining cubes stay in one connected network
-    const reachableCubes = findReachableCubes(allRemainingCubes, tempBoard);
-    const canMove = reachableCubes.size === allRemainingCubes.length;
+    const components = findAllConnectedComponents(allRemainingCubes, tempBoard);
+    const canMove = components.length === 1;
     
     if (!canMove) {
-      logger.debug('Connectivity', 'Move rejected - would break board connectivity', { cubeKey, reachable: reachableCubes.size, total: allRemainingCubes.length });
+      logger.debug('Connectivity', 'Move rejected - would break board connectivity', { cubeKey, components: components.length, total: allRemainingCubes.length });
     }
     
     return canMove;
