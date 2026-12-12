@@ -10,13 +10,6 @@ export const PLAYER_COLORS = [
   '#ec4899'  // Pink
 ];
 
-// Legacy config (kept for backwards compatibility)
-export const PLAYERS_CONFIG = [
-  { id: 1, name: 'Player 1', color: '#3b82f6' }, // Blue
-  { id: 2, name: 'Player 2', color: '#ef4444' }, // Red
-  { id: 3, name: 'Player 3', color: '#22c55e' }  // Green
-];
-
 // Player count limits
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;

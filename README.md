@@ -40,7 +40,7 @@ cube-connect/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20+ (Docker image uses Node 24)
 - npm
 
 ### Local Setup
@@ -226,7 +226,7 @@ docker exec cube-connect curl http://localhost:3001/health
 
 ## Development Notes
 
-- **Node.js Version**: 18+ (specified in Dockerfile)
+- **Node.js Version**: 24 (specified in Dockerfile)
 - **Package Manager**: npm
 - **ES Modules**: `"type": "module"` in package.json
 - **Server-Authoritative**: All game logic validated on server

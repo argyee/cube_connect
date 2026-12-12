@@ -15,6 +15,7 @@ import {
   handleLeaveRoom,
   handleStartGame,
   handleMakeMove,
+  handleSkipTurn,
   handleDisconnect,
   handleReconnect,
   handleSetReady,
@@ -125,6 +126,10 @@ io.on('connection', (socket) => {
 
   socket.on('makeMove', (data) => {
     handleMakeMove(socket, io, data);
+  });
+
+  socket.on('skipTurn', (data) => {
+    handleSkipTurn(socket, io, data);
   });
 
   // Timer state change (host only)
