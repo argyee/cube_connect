@@ -67,7 +67,7 @@ const TurnTimer = ({
             {timeLeft}s
           </span>
           <span className="text-xs text-slate-500">
-            ({player?.name}'s turn)
+            ({player?.name}&apos;s turn)
           </span>
         </div>
 

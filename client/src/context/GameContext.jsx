@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { INITIAL_CUBES, WIN_CONDITIONS, generatePlayers } from '../utils/constants.js';
@@ -311,8 +311,6 @@ export const GameProvider = ({ children }) => {
 
     newSocket.on('gameStateUpdate', ({ gameState, serverTime }) => {
       syncTurnDeadline(gameState, serverTime);
-      // Check if turn is changing by comparing board state - if it's different, a move was made
-      const boardChanged = JSON.stringify(gameState.board) !== JSON.stringify(board);
       
       logger.debug('GameContext', 'Received gameStateUpdate', {
         currentPlayer: gameState.currentPlayer,
@@ -482,7 +480,7 @@ export const GameProvider = ({ children }) => {
   // NOTE: Duplicate disconnect handler removed - socket disconnect is already handled in initialization useEffect above
 
   // Socket actions
-  const connectSocket = () => {
+  const connectSocket = async () => {
     const waitForSocket = async () => {
       if (socketRef.current) return socketRef.current;
       if (socketReadyPromiseRef.current) {
@@ -492,26 +490,14 @@ export const GameProvider = ({ children }) => {
       throw new Error('Socket not initialized');
     };
 
-    return new Promise(async (resolve, reject) => {
-      let activeSocket;
-      try {
-        activeSocket = await waitForSocket();
-      } catch (err) {
-        reject(err);
-        return;
-      }
+    const activeSocket = await waitForSocket();
+    if (!activeSocket) throw new Error('Socket not initialized');
+    if (activeSocket.connected) return;
 
-      if (!activeSocket) {
-        reject(new Error('Socket not initialized'));
-        return;
-      }
-
-      if (activeSocket.connected) {
-        resolve();
-        return;
-      }
-
+    return new Promise((resolve, reject) => {
+      let timeoutId;
       const cleanup = () => {
+        clearTimeout(timeoutId);
         activeSocket.off('connect', onConnect);
         activeSocket.off('connect_error', onError);
       };
@@ -530,7 +516,7 @@ export const GameProvider = ({ children }) => {
       activeSocket.once('connect_error', onError);
       activeSocket.connect();
 
-      setTimeout(() => {
+      timeoutId = setTimeout(() => {
         cleanup();
         reject(new Error('Connection timeout'));
       }, 10000);
@@ -747,13 +733,6 @@ export const GameProvider = ({ children }) => {
   const sendEmote = (emote) => {
     if (isOnlineMode && socket && roomCode) {
       socket.emit('sendEmote', { roomCode, emote });
-    }
-  };
-
-  const resetGameOnline = () => {
-    if (isOnlineMode && socket && roomCode) {
-      logger.info('GameContext', 'Requesting game reset');
-      socket.emit('resetGame', { roomCode });
     }
   };
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Target, Zap } from 'lucide-react';
+import { Clock, Target } from 'lucide-react';
 
 const GameInfo = ({ winCondition, gameStartTime, players, currentPlayer, debugMode }) => {
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -29,9 +29,6 @@ const GameInfo = ({ winCondition, gameStartTime, players, currentPlayer, debugMo
       return `${secs}s`;
     }
   };
-
-  const totalCubesOnBoard = players.reduce((sum, p) => sum + (p.cubesLeft ? 0 : 0), 0) + 
-    players.reduce((sum, p) => sum + Math.max(0, p.cubesLeft - 14), 0);
 
   return (
     <div className="bg-white rounded-lg shadow-lg p-4 space-y-4">

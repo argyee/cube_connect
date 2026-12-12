@@ -13,22 +13,19 @@ const HomePage = () => {
   const {
     winCondition,
     setWinCondition,
-    debugMode,
-    setDebugMode,
     startLocalGame,
     createRoom,
     joinRoom,
     reconnectToGame,
     connectSocket,
     connectionError,
-    setConnectionError,
-    gameStarted
+    setConnectionError
   } = useGame();
 
   const [mode, setMode] = useState('menu'); // 'menu', 'local-setup', 'online-setup', 'join-setup'
   const [joinCode, setJoinCode] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
-  const [connectionTimeout, setConnectionTimeout] = useState(false);
+  const [, setConnectionTimeout] = useState(false);
   const [savedRoomSession, setSavedRoomSession] = useState(null);
 
   // Multiplayer configuration

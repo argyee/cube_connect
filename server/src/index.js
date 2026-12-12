@@ -110,7 +110,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('leaveRoom', () => {
-    handleLeaveRoom(socket, io);
+    handleLeaveRoom(socket);
   });
 
   socket.on('reconnect', (data, callback) => {

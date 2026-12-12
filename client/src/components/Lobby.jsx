@@ -1,9 +1,8 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/useGame';
 import { Users, Copy, CheckCircle, Settings } from 'lucide-react';
 import { PLAYER_COLORS, MIN_PLAYERS } from '../utils/constants';
-import { clearRoomSession } from '../utils/sessionStorage';
 
 const Lobby = () => {
   const navigate = useNavigate();

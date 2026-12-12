@@ -7,11 +7,10 @@ const Cube = ({
   isSelected, 
   isDisconnected,
   isOwnedByCurrentPlayer = true,
-  cubeSize,
   onDragStart,
   style: externalStyle
 }) => {
-  const { attributes, listeners, setNodeRef, isDragging, transform } = useDraggable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: cubeKey,
     data: {
       type: 'cube',

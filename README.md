@@ -67,6 +67,18 @@ npm run dev:client
 
 Then open http://localhost:3000 in your browser.
 
+### Lint and Tests
+
+Lint runs from the repo root and covers both client and server:
+
+```bash
+npm install        # root dev tools (ESLint)
+npm run lint
+npm run test:server
+```
+
+GitHub Actions runs lint, the server tests and the client build on every pull request.
+
 ### Logs During Development
 
 - **Client**: Check browser DevTools console (F12)
