@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useGame } from '../context/useGame';
+import { DragOverlay, useDndContext } from '@dnd-kit/core';
 import GameBoard from './GameBoard';
 import PlayerStatus from './PlayerStatus';
 import GameControls from './GameControls';
@@ -80,6 +81,11 @@ const Game = () => {
       setGameStartTime(Date.now());
     }
   }, []);
+  const [draggingCubeKey, setDraggingCubeKey] = useState(null);
+  const { active, over } = useDndContext();
+  const prevActiveRef = useRef(null);
+  const lastOverRef = useRef(null);
+  const handleDropRef = useRef(null); // Ref to hold the latest handleDrop function
 
   // Detect disconnections and show banner
   useEffect(() => {
@@ -96,8 +102,96 @@ const Game = () => {
     }
   }, [isConnected, isOnlineMode, wasConnected]);
 
+  // Track active drag for hiding source cube immediately
+  useEffect(() => {
+    if (active?.data?.current?.type === 'cube') {
+      setDraggingCubeKey(active.id);
+    } else if (!active && draggingCubeKey) {
+      // Drag ended; if no board move happened, restore visibility
+      if (board[draggingCubeKey]) {
+        setDraggingCubeKey(null);
+      }
+    }
+  }, [active, draggingCubeKey, board]);
+
+  // Clear dragging state once board no longer has the cube (move completed)
+  useEffect(() => {
+    if (draggingCubeKey && !board[draggingCubeKey]) {
+      setDraggingCubeKey(null);
+    }
+  }, [board, draggingCubeKey]);
+
+  // Handle drop completion when drag ends
+  useEffect(() => {
+    const prevActive = prevActiveRef.current;
+    
+    // Detect when active changes from a cube to null (drag ended)
+    if (prevActive?.data?.current?.type === 'cube' && active === null) {
+      // Drag has ended, execute drop if over a valid cell
+      if (lastOverRef.current?.data?.current?.type === 'cell' && handleDropRef.current) {
+        handleDropRef.current(prevActive.id, lastOverRef.current.id);
+      }
+      // Reset the over ref after handling the drop
+      lastOverRef.current = null;
+    }
+    
+    // Update the previous active for the next render
+    prevActiveRef.current = active;
+  }, [active]);
+
+  // Track the over state during drag
+  useEffect(() => {
+    if (over) {
+      lastOverRef.current = over;
+    }
+    // DON'T reset to null when over becomes null - we need to keep the last valid value
+  }, [over]);
+
   const isMovementPhase = () => players[currentPlayer].cubesLeft === 0;
   const isYourTurn = !isOnlineMode || currentPlayer === playerSlot;
+
+  // Handle drop events from drag-and-drop (movement phase only)
+  const handleDrop = (draggedCubeKey, targetCellKey) => {
+    if (winner) return;
+    if (isOnlineMode && !isYourTurn) return;
+    if (draggedCubeKey === targetCellKey) return;
+
+    const playerId = players[currentPlayer].id;
+    const { row: toRow, col: toCol } = parseCubeKey(targetCellKey);
+
+    if (!isMovementPhase()) {
+      showToast('Place all your cubes before moving them', 'info');
+      return;
+    }
+
+    if (board[draggedCubeKey] !== playerId) {
+      showToast("That's not your cube!", 'warning');
+      return;
+    }
+
+    // Online mode: send intent to server, which validates and broadcasts
+    if (isOnlineMode) {
+      makeMove(toRow, toCol, draggedCubeKey);
+      setSelectedCube(null);
+      setDisconnectedCubes([]);
+      return;
+    }
+
+    if (!canMoveCube(draggedCubeKey, playerId, board)) {
+      if (showConnectivityHints) {
+        setDisconnectedCubes(getDisconnectedCubes(draggedCubeKey, playerId, board));
+      }
+      showToast('Cannot move this cube - would break connectivity!', 'error');
+      return;
+    }
+
+    moveCubeLocal(draggedCubeKey, toRow, toCol, targetCellKey, playerId);
+  };
+
+  // Keep the ref pointing at the latest handleDrop so drag-end detection uses current state
+  useEffect(() => {
+    handleDropRef.current = handleDrop;
+  });
 
   const handleCellClick = (row, col) => {
     if (winner) return;
@@ -191,65 +285,61 @@ const Game = () => {
     setCurrentPlayer((currentPlayer + 1) % players.length);
   };
 
+  // Local mode: move a cube from fromKey to (row, col), with adjacency and win checks
+  const moveCubeLocal = (fromKey, row, col, key, playerId) => {
+    logger.debug('Game', 'Moving cube', { from: fromKey, to: key });
+
+    if (board[key] !== undefined) {
+      showToast('Cannot move to occupied square', 'error');
+      setSelectedCube(null);
+      setDisconnectedCubes([]);
+      return;
+    }
+
+    // The destination must touch at least one cube once the moved cube is removed
+    const tempBoard = { ...board };
+    delete tempBoard[fromKey];
+    if (!touchesAnyCube(row, col, tempBoard)) {
+      showToast('Must move adjacent to an existing cube', 'warning');
+      setSelectedCube(null);
+      setDisconnectedCubes([]);
+      return;
+    }
+
+    const { row: fromRow, col: fromCol } = parseCubeKey(fromKey);
+
+    const newBoard = { ...board };
+    delete newBoard[fromKey];
+    newBoard[key] = playerId;
+    setBoard(newBoard);
+    setSelectedCube(null);
+    setDisconnectedCubes([]);
+
+    setMoveHistory(prev => [...prev, {
+      playerId,
+      row,
+      col,
+      fromRow,
+      fromCol,
+      type: 'move'
+    }]);
+
+    const { isWin, winningLine: line } = checkWin(row, col, playerId, newBoard, winCondition);
+    if (isWin) {
+      setWinner(players[currentPlayer]);
+      setWinningLine(line);
+      return;
+    }
+
+    setWinningLine([]);
+    setCurrentPlayer((currentPlayer + 1) % players.length);
+  };
+
   const handleLocalMovementPhase = (row, col, key, playerId) => {
     logger.debug('Game', 'handleLocalMovementPhase called', { row, col, key, playerId, selectedCube });
     
     if (selectedCube) {
-      logger.debug('Game', 'Moving cube', { from: selectedCube, to: key });
-
-      if (board[key] !== undefined) {
-        logger.debug('Game', 'Destination occupied', { key, value: board[key] });
-        showToast('Cannot move to occupied square', 'error');
-        setSelectedCube(null);
-        setDisconnectedCubes([]);
-        return;
-      }
-
-      // Check if the destination is adjacent to at least one cube (after removing the selected cube)
-      const tempBoard = { ...board };
-      delete tempBoard[selectedCube];
-
-      logger.debug('Game', 'Checking adjacency', { destKey: key, tempBoardSize: Object.keys(tempBoard).length });
-      const touches = touchesAnyCube(row, col, tempBoard);
-      logger.debug('Game', 'Adjacency check result', { touches });
-      
-      if (!touches) {
-        logger.debug('Game', 'Move destination not adjacent');
-        showToast('Must move adjacent to an existing cube', 'warning');
-        setSelectedCube(null);
-        setDisconnectedCubes([]);
-        return;
-      }
-
-      const { row: fromRow, col: fromCol } = parseCubeKey(selectedCube);
-
-      const newBoard = { ...board };
-      delete newBoard[selectedCube];
-      newBoard[key] = playerId;
-      setBoard(newBoard);
-      setSelectedCube(null);
-      setDisconnectedCubes([]);
-
-      // Add move to history
-      setMoveHistory(prev => [...prev, {
-        playerId,
-        row,
-        col,
-        fromRow,
-        fromCol,
-        type: 'move'
-      }]);
-
-      const { isWin, winningLine: line } = checkWin(row, col, playerId, newBoard, winCondition);
-      if (isWin) {
-        setWinner(players[currentPlayer]);
-        setWinningLine(line);
-        return;
-      }
-
-      setWinningLine([]);
-
-      setCurrentPlayer((currentPlayer + 1) % players.length);
+      moveCubeLocal(selectedCube, row, col, key, playerId);
     } else {
       if (board[key] === playerId) {
         // Block selection if moving would break connectivity
@@ -424,8 +514,27 @@ const Game = () => {
     }
   };
 
+  // Get the dragged cube data for DragOverlay
+  const getDraggedCubeColor = () => {
+    if (active?.data?.current?.type !== 'cube') return null;
+    // The color is in active.data.current from the Cube component
+    return active.data?.current?.color;
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-2 sm:p-4">
+      <DragOverlay dropAnimation={null}>
+        {active?.data?.current?.type === 'cube' && getDraggedCubeColor() && (
+          <div
+            className="w-8 h-8 rounded-lg cursor-grabbing"
+            style={{
+              backgroundColor: getDraggedCubeColor(),
+              boxShadow: '0 10px 30px -5px rgba(0, 0, 0, 0.4)',
+              transform: 'scale(1.1)'
+            }}
+          />
+        )}
+      </DragOverlay>
       <div className="max-w-[1800px] mx-auto">
         <div className="bg-white rounded-lg shadow-lg p-3 sm:p-4 mb-3 sm:mb-4">
           <div className="flex items-center justify-between flex-wrap gap-3 sm:gap-4">
@@ -495,11 +604,15 @@ const Game = () => {
             disconnectedCubes={disconnectedCubes}
             winningLine={winningLine}
             onCellClick={handleCellClick}
+            onDrop={handleDrop}
             onCubeHover={handleCubeHover}
             onCubeLeave={handleCubeLeave}
             players={players}
             playerCursors={showPlayerCursors ? playerCursors : {}}
             currentPlayerSlot={playerSlot}
+            currentPlayer={currentPlayer}
+            activeDragCube={draggingCubeKey}
+            dragEnabled={!winner && isYourTurn && isMovementPhase()}
           />
 
           <div className="space-y-3 sm:space-y-4 flex flex-col">

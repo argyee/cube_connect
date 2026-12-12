@@ -22,6 +22,12 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --cc-radius-board: 14px;
+  --cc-radius-cell: 8px;
+  --cc-radius-cube: 10px;
+}
+
 * {
   margin: 0;
   padding: 0;

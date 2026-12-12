@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.1.0",
     "@react-buddy/ide-toolbox": "^2.4.0",
     "lucide-react": "^0.263.1",
     "react": "^18.3.1",
