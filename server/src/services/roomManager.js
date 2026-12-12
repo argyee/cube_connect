@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import logger from '../utils/logger.js';
+import { createGame } from '../../../shared/rules/index.js';
 import { customAlphabet } from 'nanoid';
 import { hexadecimalUppercase } from 'nanoid-dictionary';
 
@@ -15,20 +16,6 @@ const PLAYER_COLORS = [
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 6;
 const INITIAL_CUBES = 14;
-
-// Helper function to generate player objects for game state
-function generatePlayers(playerCount, playerNames, cubesPerPlayer) {
-  const players = [];
-  for (let i = 0; i < playerCount; i++) {
-    players.push({
-      id: i,
-      name: playerNames[i] || `Player ${i + 1}`,
-      color: PLAYER_COLORS[i % PLAYER_COLORS.length],
-      cubesLeft: cubesPerPlayer
-    });
-  }
-  return players;
-}
 
 class RoomManager extends EventEmitter {
   constructor() {
@@ -206,12 +193,7 @@ class RoomManager extends EventEmitter {
     // Remove the player from the room
     room.players = room.players.filter(p => p.slot !== playerSlot);
 
-    // In a started game, keep the player's entry (board values are player ids)
-    // but mark them out so the turn order skips them.
-    const gamePlayer = room.gameState?.players?.[playerSlot];
-    if (room.started && gamePlayer) {
-      gamePlayer.out = true;
-    }
+    // The game state is updated by the 'playerRemoved' listener (shared rules' removePlayer)
 
     logger.info(`Removed disconnected player ${playerSlot} from room ${roomCode}`);
     // Clean up disconnect tracking
@@ -301,20 +283,16 @@ class RoomManager extends EventEmitter {
       return { success: false, error: 'Game already started' };
     }
 
-    // Generate players dynamically based on joined players
-    const playerNames = room.players.map(p => p.name);
-    const playerCount = room.players.length;
-    const cubesPerPlayer = room.cubesPerPlayer || INITIAL_CUBES;
-
-    // Initialize game state
+    // Initialize game state from the joined players, in slot order
     room.gameState = {
-      board: {},
-      currentPlayer: 0,
-      players: generatePlayers(playerCount, playerNames, cubesPerPlayer),
-      winner: null,
-      winningLine: [],
-      selectedCube: null,
-      winCondition: room.winCondition,
+      ...createGame({
+        players: room.players.map((p, i) => ({
+          name: p.name,
+          color: PLAYER_COLORS[i % PLAYER_COLORS.length]
+        })),
+        cubesPerPlayer: room.cubesPerPlayer || INITIAL_CUBES,
+        winCondition: room.winCondition
+      }),
       turnEndsAt: null
     };
 

@@ -315,7 +315,6 @@ export const GameProvider = ({ children }) => {
       logger.debug('GameContext', 'Received gameStateUpdate', {
         currentPlayer: gameState.currentPlayer,
         playersLength: gameState.players?.length,
-        selectedCube: gameState.selectedCube,
         boardSize: Object.keys(gameState.board).length
       });
       
@@ -337,8 +336,8 @@ export const GameProvider = ({ children }) => {
       setCurrentPlayer(safeCurrent);
       setPlayers(gameState.players);
       
-      // Update selectedCube from server (either set during selection or cleared after move)
-      setSelectedCube(gameState.selectedCube || null);
+      // Cube selection is local UI state; any new server state ends it
+      setSelectedCube(null);
       
       if (gameState.winner) {
         setWinner(gameState.winner);
@@ -703,14 +702,18 @@ export const GameProvider = ({ children }) => {
     }
   };
 
-  const makeMove = (row, col, selectedCubeKey = null) => {
+  // Online game actions: the server checks them against the shared rules and
+  // broadcasts the new state (or sends back invalidMove).
+  const placeCube = (row, col) => {
     if (isOnlineMode && socket) {
-      socket.emit('makeMove', {
-        roomCode,
-        row,
-        col,
-        selectedCube: selectedCubeKey
-      });
+      socket.emit('place', { roomCode, row, col });
+    }
+  };
+
+  const moveCube = (fromKey, row, col) => {
+    if (isOnlineMode && socket) {
+      const [fromRow, fromCol] = fromKey.split(',').map(Number);
+      socket.emit('move', { roomCode, from: { row: fromRow, col: fromCol }, to: { row, col } });
     }
   };
 
@@ -845,7 +848,8 @@ export const GameProvider = ({ children }) => {
     leaveRoom,
     toggleReady,
     startOnlineGame,
-    makeMove,
+    placeCube,
+    moveCube,
     skipTurn,
     sendCursorPosition,
     sendEmote,

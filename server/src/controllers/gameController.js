@@ -1,19 +1,7 @@
 import roomManager from '../services/roomManager.js';
 import logger from '../utils/logger.js';
-import {
-  getCubeKey,
-  parseCubeKey,
-  touchesAnyCube,
-  canMoveCube,
-  checkWin,
-  isValidPosition,
-  isValidCubeKey,
-  getNextActivePlayer
-} from '../utils/gameLogic.js';
+import { applyAction, removePlayer } from '../../../shared/rules/index.js';
 import { restartTurnTimer, clearTurnTimer } from '../services/turnTimer.js';
-
-// Board values are player ids, and player 1 has id 0, so never use a truthy check.
-const isOccupied = (board, key) => board[key] !== undefined;
 
 // Send the authoritative state to everyone in the room. serverTime lets
 // clients correct for clock differences when counting down to turnEndsAt.
@@ -26,59 +14,61 @@ const restartTimer = (io, room) => {
   restartTurnTimer(room, (roomCode) => handleTurnExpired(io, roomCode));
 };
 
-export const handleTurnExpired = (io, roomCode) => {
-  const room = roomManager.getRoom(roomCode);
-  if (!room?.started || !room.gameState || room.gameState.winner) return;
-
-  const gameState = room.gameState;
-  logger.info(`Turn timed out in ${roomCode}: player ${gameState.currentPlayer}`);
-  gameState.selectedCube = null;
-  gameState.currentPlayer = getNextActivePlayer(gameState.players, gameState.currentPlayer);
-  restartTimer(io, room);
-  broadcastGameState(io, roomCode, gameState);
-};
-
 // The slot of the player behind this socket, or -1. Never trust a slot sent by the client.
 const getSocketSlot = (room, socket) => {
   const player = room.players.find(p => p?.socketId === socket.id);
   return player ? player.slot : -1;
 };
 
-export const handleResetGame = (socket, io, { roomCode }) => {
+/**
+ * Every game action goes through here: check the sender is in a started game,
+ * apply the shared rules as that player, store the result and broadcast it.
+ * Rule violations go back to the sender only, as `rejectEvent`.
+ */
+const runGameAction = (socket, io, roomCode, action, rejectEvent = 'invalidMove') => {
   const room = roomManager.getRoom(roomCode);
-  if (!room) {
-    socket.emit('error', { message: 'Room not found' });
+  if (!room || !room.started || !room.gameState) {
+    logger.warn(`${action.type} attempt in non-started game: ${roomCode}`);
+    socket.emit('error', { message: 'Game not started' });
     return;
   }
 
-  // Only allow host (player slot 0) to reset
-  const playerSlot = room.players.findIndex(p => p?.socketId === socket.id);
-  if (playerSlot !== 0) {
-    socket.emit('error', { message: 'Only the host can reset the game' });
+  const playerSlot = getSocketSlot(room, socket);
+  if (playerSlot === -1) {
+    logger.warn(`${action.type} from unregistered player in room ${roomCode}`);
+    socket.emit('error', { message: 'You are not in this game' });
     return;
   }
 
-  // Reset game state but preserve room and players
-  // Keep gameStarted = true to avoid going back to lobby
-  const freshPlayers = room.players.map(p => ({
-    ...p,
-    cubesLeft: room.cubesPerPlayer
-  }));
+  const before = room.gameState;
+  const result = applyAction(before, { ...action, player: playerSlot });
+  if (!result.ok) {
+    logger.debug(`Rejected ${action.type} in ${roomCode} from player ${playerSlot}: ${result.error.code}`);
+    socket.emit(rejectEvent, { message: result.error.message, code: result.error.code });
+    return;
+  }
 
-  room.gameState = {
-    board: {},
-    currentPlayer: 0,
-    players: freshPlayers,
-    moveCount: 0,
-    winCondition: room.winCondition
-  };
+  room.gameState = result.state;
+  logger.debug(`${action.type} in ${roomCode} by player ${playerSlot}`);
+  if (room.gameState.winner && !before.winner) {
+    logger.info(`Game won in ${roomCode}: ${room.gameState.winner.name}`);
+  }
 
-  logger.info(`Game reset in room ${roomCode} by host`);
+  restartTimer(io, room);
+  broadcastGameState(io, roomCode, room.gameState);
+};
 
-  // Broadcast fresh game state to all players
-  io.to(roomCode).emit('gameReset', {
-    gameState: room.gameState
-  });
+export const handleTurnExpired = (io, roomCode) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room?.started || !room.gameState) return;
+
+  const result = applyAction(room.gameState, { type: 'skip', player: room.gameState.currentPlayer });
+  if (!result.ok) return; // game over
+
+  logger.info(`Turn timed out in ${roomCode}: player ${room.gameState.currentPlayer}`);
+  room.gameState = result.state;
+  restartTimer(io, room);
+  broadcastGameState(io, roomCode, room.gameState);
 };
 
 export const handleCreateRoom = (socket, { winCondition, playerCount, cubesPerPlayer, playerName }) => {
@@ -198,271 +188,16 @@ export const handleStartGame = (socket, io, { roomCode } = {}) => {
   });
 };
 
-export const handleSkipTurn = (socket, io, { roomCode }) => {
-  const room = roomManager.getRoom(roomCode);
-
-  if (!room || !room.started) {
-    logger.warn(`Skip turn attempt in non-started game: ${roomCode}`);
-    socket.emit('error', { message: 'Game not started' });
-    return;
-  }
-
-  const gameState = room.gameState;
-  const player = room.players.find(p => p.socketId === socket.id);
-
-  if (!player) {
-    logger.warn(`Skip turn from unregistered player in room ${roomCode}`);
-    socket.emit('error', { message: 'You are not in this game' });
-    return;
-  }
-
-  if (gameState.winner) {
-    socket.emit('error', { message: 'Game is over' });
-    return;
-  }
-
-  // Only the current player can skip their turn
-  if (player.slot !== gameState.currentPlayer) {
-    logger.debug(`Invalid skip: not player's turn in ${roomCode}`);
-    socket.emit('error', { message: "Not your turn" });
-    return;
-  }
-
-  logger.info(`Turn skipped in ${roomCode}: Player ${player.slot} (${player.name})`);
-  
-  // Clear any selected cube and advance turn
-  gameState.selectedCube = null;
-  gameState.currentPlayer = getNextActivePlayer(gameState.players, gameState.currentPlayer);
-
-  roomManager.updateGameState(roomCode, gameState);
-  restartTimer(io, room);
-  broadcastGameState(io, roomCode, gameState);
+export const handleSkipTurn = (socket, io, { roomCode } = {}) => {
+  runGameAction(socket, io, roomCode, { type: 'skip' }, 'error');
 };
 
-export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube } = {}) => {
-  const room = roomManager.getRoom(roomCode);
-
-  if (!room || !room.started) {
-    logger.warn(`Move attempt in non-started game: ${roomCode}`);
-    socket.emit('error', { message: 'Game not started' });
-    return;
-  }
-
-  const gameState = room.gameState;
-  const player = room.players.find(p => p.socketId === socket.id);
-
-  if (!player) {
-    logger.warn(`Move from unregistered player in room ${roomCode}`);
-    socket.emit('error', { message: 'You are not in this game' });
-    return;
-  }
-
-  if (gameState.winner) {
-    socket.emit('invalidMove', { message: 'Game is over' });
-    return;
-  }
-
-  // Validate it's the player's turn
-  if (player.slot !== gameState.currentPlayer) {
-    logger.debug(`Invalid move: wrong turn in ${roomCode}`);
-    socket.emit('invalidMove', { message: "Not your turn" });
-    return;
-  }
-
-  if (!isValidPosition(row, col)) {
-    logger.warn(`Invalid move: position [${row}, ${col}] outside the board in ${roomCode}`);
-    socket.emit('invalidMove', { message: 'That square is not on the board' });
-    return;
-  }
-
-  if (selectedCube !== undefined && selectedCube !== null && !isValidCubeKey(selectedCube)) {
-    logger.warn(`Invalid move: bad selectedCube ${JSON.stringify(selectedCube)} in ${roomCode}`);
-    socket.emit('invalidMove', { message: 'Selected cube is no longer valid' });
-    return;
-  }
-
-  const key = getCubeKey(row, col);
-  const turnBefore = gameState.currentPlayer;
-  const playerId = gameState.players[gameState.currentPlayer].id;
-  const isMovementPhase = gameState.players[gameState.currentPlayer].cubesLeft === 0;
-
-  // Validate and execute move
-  if (isMovementPhase) {
-    const moveResult = handleMovementMove(gameState, key, playerId, selectedCube, socket);
-    if (!moveResult.valid) return;
-
-    if (moveResult.gameState) {
-      gameState.board = moveResult.gameState.board;
-      gameState.currentPlayer = moveResult.gameState.currentPlayer;
-      gameState.winner = moveResult.gameState.winner;
-      gameState.winningLine = moveResult.gameState.winningLine || [];
-      gameState.selectedCube = moveResult.gameState.selectedCube || null;
-      if (moveResult.gameState.players) {
-        gameState.players = moveResult.gameState.players;
-      }
-      logger.debug(`Movement phase update - currentPlayer=${gameState.currentPlayer}, selectedCube=${gameState.selectedCube}`);
-    }
-  } else {
-    const moveResult = handlePlacementMove(gameState, row, col, key, playerId, socket);
-    if (!moveResult.valid) return;
-
-    if (moveResult.gameState) {
-      gameState.board = moveResult.gameState.board;
-      gameState.currentPlayer = moveResult.gameState.currentPlayer;
-      gameState.winner = moveResult.gameState.winner;
-      gameState.winningLine = moveResult.gameState.winningLine || [];
-      if (moveResult.gameState.players) {
-        gameState.players = moveResult.gameState.players;
-      }
-    }
-  }
-
-  logger.debug(`Move in ${roomCode}: [${row}, ${col}] by player ${player.slot}`);
-
-  // Normalize currentPlayer in case of any desync (should never exceed players length)
-  if (gameState.players && gameState.players.length > 0) {
-    gameState.currentPlayer = gameState.currentPlayer % gameState.players.length;
-    if (gameState.currentPlayer < 0) gameState.currentPlayer = 0;
-  }
-
-  // Update room state
-  roomManager.updateGameState(roomCode, gameState);
-
-  // Log current game state for debugging
-  logger.debug(`After move - roomCode=${roomCode}, currentPlayer=${gameState.currentPlayer}, players.length=${gameState.players.length}, board keys=${Object.keys(gameState.board).length}`);
-
-  // A completed move (not just selecting a cube) starts the next turn's clock
-  if (gameState.currentPlayer !== turnBefore || gameState.winner) {
-    restartTimer(io, room);
-  }
-
-  // Broadcast updated game state to all players
-  broadcastGameState(io, roomCode, gameState);
-
-  if (gameState.winner) {
-    logger.info(`Game won in ${roomCode}: ${gameState.winner.name}`);
-  }
+export const handlePlace = (socket, io, { roomCode, row, col } = {}) => {
+  runGameAction(socket, io, roomCode, { type: 'place', row, col });
 };
 
-const handlePlacementMove = (gameState, row, col, key, playerId, socket) => {
-  if (isOccupied(gameState.board, key)) {
-    socket.emit('invalidMove', { message: 'Square already occupied' });
-    return { valid: false };
-  }
-
-  const isFirstCubeOfGame = Object.keys(gameState.board).length === 0;
-  
-  // Debug log to check board state
-  logger.debug(`Placement check: row=${row}, col=${col}, key=${key}, boardKeys=${JSON.stringify(Object.keys(gameState.board))}`);
-  
-  if (!isFirstCubeOfGame && !touchesAnyCube(row, col, gameState.board)) {
-    socket.emit('invalidMove', {
-      message: 'Must touch an existing cube (horizontally or vertically)'
-    });
-    return { valid: false };
-  }
-
-  const newBoard = { ...gameState.board, [key]: playerId };
-  const newPlayers = [...gameState.players];
-  newPlayers[gameState.currentPlayer].cubesLeft--;
-
-  const { isWin, winningLine } = checkWin(row, col, playerId, newBoard, gameState.winCondition);
-  const winner = isWin ? gameState.players[gameState.currentPlayer] : null;
-
-  return {
-    valid: true,
-    gameState: {
-      board: newBoard,
-      players: newPlayers,
-      currentPlayer: isWin ? gameState.currentPlayer : getNextActivePlayer(gameState.players, gameState.currentPlayer),
-      winner,
-      winningLine: isWin ? winningLine : []
-    }
-  };
-};
-
-const handleMovementMove = (gameState, key, playerId, selectedCube, socket) => {
-  if (selectedCube) {
-    // Ensure the selected cube still exists and belongs to current player
-    if (gameState.board[selectedCube] !== playerId) {
-      socket.emit('invalidMove', { message: 'Selected cube is no longer valid' });
-      return { valid: false };
-    }
-
-    if (isOccupied(gameState.board, key)) {
-      socket.emit('invalidMove', { message: 'Cannot move to occupied square' });
-      return { valid: false };
-    }
-
-    // Validate that the selected cube can be moved (doesn't break connectivity)
-    if (!canMoveCube(selectedCube, playerId, gameState.board)) {
-      socket.emit('invalidMove', {
-        message: 'Cannot move this cube - would break connectivity!'
-      });
-      return { valid: false };
-    }
-
-    const { row, col } = parseCubeKey(key);
-    
-    // Check if destination touches an existing cube (after removing the selected cube)
-    const tempBoard = { ...gameState.board };
-    delete tempBoard[selectedCube];
-    
-    // If there are other cubes on the board, the new position must touch one
-    if (Object.keys(tempBoard).length > 0 && !touchesAnyCube(row, col, tempBoard)) {
-      socket.emit('invalidMove', {
-        message: 'Must touch an existing cube (horizontally or vertically)'
-      });
-      return { valid: false };
-    }
-
-    // Create the final board state with the moved cube
-    const newBoard = { ...tempBoard, [key]: playerId };
-
-    const { isWin, winningLine } = checkWin(row, col, playerId, newBoard, gameState.winCondition);
-    const winner = isWin ? gameState.players[gameState.currentPlayer] : null;
-
-    return {
-      valid: true,
-      gameState: {
-        board: newBoard,
-        players: gameState.players,
-        currentPlayer: isWin ? gameState.currentPlayer : getNextActivePlayer(gameState.players, gameState.currentPlayer),
-        winner,
-        winningLine: isWin ? winningLine : [],
-        selectedCube: null
-      }
-    };
-  } else {
-    if (gameState.board[key] === playerId) {
-      // Selecting a cube: validate connectivity before allowing pick-up
-      if (!canMoveCube(key, playerId, gameState.board)) {
-        socket.emit('invalidMove', {
-          message: 'Cannot move this cube - would break connectivity!'
-        });
-        return { valid: false };
-      }
-
-      // Return with updated selectedCube in gameState
-      return {
-        valid: true,
-        gameState: {
-          board: gameState.board,
-          players: gameState.players,
-          currentPlayer: gameState.currentPlayer,
-          winner: gameState.winner,
-          winningLine: gameState.winningLine || [],
-          selectedCube: key
-        }
-      };
-    } else if (isOccupied(gameState.board, key)) {
-      socket.emit('invalidMove', { message: "That's not your cube!" });
-      return { valid: false };
-    } else {
-      socket.emit('invalidMove', { message: 'Select one of your cubes to move first' });
-      return { valid: false };
-    }
-  }
+export const handleMove = (socket, io, { roomCode, from, to } = {}) => {
+  runGameAction(socket, io, roomCode, { type: 'move', from, to });
 };
 
 export const handleDisconnect = (socket, io) => {
@@ -609,26 +344,18 @@ export const handlePlayerRemoved = (io, { roomCode, playerSlot, roomDeleted }) =
   if (!room) return;
 
   io.to(roomCode).emit('playerLeft', { players: room.players });
+  if (!room.started || !room.gameState) return;
 
-  const gameState = room.gameState;
-  if (!room.started || !gameState || gameState.winner) return;
-
-  const remaining = gameState.players.filter(p => !p.out);
-  if (remaining.length === 1) {
-    // Last player standing wins
-    gameState.winner = remaining[0];
-    gameState.winningLine = [];
-    gameState.selectedCube = null;
-    logger.info(`Game in ${roomCode} won by ${remaining[0].name}: last player remaining`);
-  } else if (gameState.currentPlayer === playerSlot) {
-    gameState.selectedCube = null;
-    gameState.currentPlayer = getNextActivePlayer(gameState.players, playerSlot);
+  const before = room.gameState;
+  room.gameState = removePlayer(before, playerSlot);
+  if (room.gameState.winner && !before.winner) {
+    logger.info(`Game in ${roomCode} won by ${room.gameState.winner.name}: last player remaining`);
+  } else if (room.gameState.currentPlayer !== before.currentPlayer) {
     logger.info(`Skipped removed player ${playerSlot} in ${roomCode}`);
-  } else {
-    broadcastGameState(io, roomCode, gameState);
-    return;
   }
 
-  restartTimer(io, room);
-  broadcastGameState(io, roomCode, gameState);
+  if (room.gameState.currentPlayer !== before.currentPlayer || room.gameState.winner !== before.winner) {
+    restartTimer(io, room);
+  }
+  broadcastGameState(io, roomCode, room.gameState);
 };

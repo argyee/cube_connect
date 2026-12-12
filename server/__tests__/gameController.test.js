@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import roomManager from '../src/services/roomManager.js';
 import {
   handleStartGame,
-  handleMakeMove,
+  handlePlace,
+  handleMove,
   handleSkipTurn,
   handleSetReady,
   handleSetNotReady
 } from '../src/controllers/gameController.js';
-import { isValidPosition, isValidCubeKey } from '../src/utils/gameLogic.js';
+import { isValidPosition, isValidCubeKey } from '../../shared/rules/index.js';
 
 // Minimal stand-ins for a Socket.IO socket and server that record what was emitted.
 const makeSocket = (id) => {
@@ -77,10 +78,10 @@ test('isValidCubeKey rejects malformed or off-board keys', () => {
 
 test("other players cannot place on player 1's cube (stored as 0)", () => {
   const { host, guest, roomCode, io } = startTwoPlayerGame();
-  handleMakeMove(host, io, { roomCode, row: 10, col: 10 });
+  handlePlace(host, io, { roomCode, row: 10, col: 10 });
   assert.equal(roomManager.getRoom(roomCode).gameState.board['10,10'], 0);
 
-  handleMakeMove(guest, io, { roomCode, row: 10, col: 10 });
+  handlePlace(guest, io, { roomCode, row: 10, col: 10 });
   assert.equal(guest.last().event, 'invalidMove');
   assert.equal(guest.last().payload.message, 'Square already occupied');
   assert.equal(roomManager.getRoom(roomCode).gameState.board['10,10'], 0);
@@ -90,27 +91,27 @@ test("other players cannot place on player 1's cube (stored as 0)", () => {
 test("in the movement phase a cube cannot be moved onto player 1's cube", () => {
   const { host, guest, roomCode, io } = startTwoPlayerGame({ cubesPerPlayer: 2 });
   // Line of four along row 10: host, guest, host, guest
-  handleMakeMove(host, io, { roomCode, row: 10, col: 10 });
-  handleMakeMove(guest, io, { roomCode, row: 10, col: 11 });
-  handleMakeMove(host, io, { roomCode, row: 10, col: 12 });
-  handleMakeMove(guest, io, { roomCode, row: 10, col: 13 });
+  handlePlace(host, io, { roomCode, row: 10, col: 10 });
+  handlePlace(guest, io, { roomCode, row: 10, col: 11 });
+  handlePlace(host, io, { roomCode, row: 10, col: 12 });
+  handlePlace(guest, io, { roomCode, row: 10, col: 13 });
   const state = roomManager.getRoom(roomCode).gameState;
   assert.equal(state.players[0].cubesLeft, 0);
 
   // Host's turn: skip so the guest can try to move onto a host cube
   handleSkipTurn(host, io, { roomCode });
-  handleMakeMove(guest, io, { roomCode, row: 10, col: 10, selectedCube: '10,13' });
+  handleMove(guest, io, { roomCode, from: { row: 10, col: 13 }, to: { row: 10, col: 10 } });
   assert.equal(guest.last().event, 'invalidMove');
-  assert.equal(guest.last().payload.message, 'Cannot move to occupied square');
+  assert.equal(guest.last().payload.code, 'OCCUPIED');
   assert.equal(state.board['10,10'], 0);
 });
 
-test("selecting player 1's cube as another player is reported as not your cube", () => {
+test("moving player 1's cube as another player is reported as not your cube", () => {
   const { host, guest, roomCode, io } = startTwoPlayerGame({ cubesPerPlayer: 1 });
-  handleMakeMove(host, io, { roomCode, row: 10, col: 10 });
-  handleMakeMove(guest, io, { roomCode, row: 10, col: 11 });
+  handlePlace(host, io, { roomCode, row: 10, col: 10 });
+  handlePlace(guest, io, { roomCode, row: 10, col: 11 });
   handleSkipTurn(host, io, { roomCode });
-  handleMakeMove(guest, io, { roomCode, row: 10, col: 10 });
+  handleMove(guest, io, { roomCode, from: { row: 10, col: 10 }, to: { row: 10, col: 12 } });
   assert.equal(guest.last().payload.message, "That's not your cube!");
 });
 
@@ -118,17 +119,17 @@ test('moves and skips are rejected after the game is won', () => {
   const { host, guest, roomCode, io } = startTwoPlayerGame({ winCondition: 4 });
   // Host builds row 10, guest builds row 11 beneath it
   for (let c = 0; c < 3; c++) {
-    handleMakeMove(host, io, { roomCode, row: 10, col: 10 + c });
-    handleMakeMove(guest, io, { roomCode, row: 11, col: 10 + c });
+    handlePlace(host, io, { roomCode, row: 10, col: 10 + c });
+    handlePlace(guest, io, { roomCode, row: 11, col: 10 + c });
   }
-  handleMakeMove(host, io, { roomCode, row: 10, col: 13 });
+  handlePlace(host, io, { roomCode, row: 10, col: 13 });
   const state = roomManager.getRoom(roomCode).gameState;
   assert.equal(state.winner.name, 'Host');
   const boardSize = Object.keys(state.board).length;
 
-  handleMakeMove(host, io, { roomCode, row: 10, col: 14 });
+  handlePlace(host, io, { roomCode, row: 10, col: 14 });
   assert.equal(host.last().payload.message, 'Game is over');
-  handleMakeMove(guest, io, { roomCode, row: 11, col: 13 });
+  handlePlace(guest, io, { roomCode, row: 11, col: 13 });
   assert.equal(guest.last().payload.message, 'Game is over');
   handleSkipTurn(host, io, { roomCode });
   assert.equal(host.last().payload.message, 'Game is over');
@@ -138,19 +139,45 @@ test('moves and skips are rejected after the game is won', () => {
 test('off-board and non-numeric coordinates are rejected', () => {
   const { host, roomCode, io } = startTwoPlayerGame();
   for (const [row, col] of [[20, 0], [-1, 0], [0, 25], ['5', 5], [null, 1], [2.5, 3]]) {
-    handleMakeMove(host, io, { roomCode, row, col });
+    handlePlace(host, io, { roomCode, row, col });
     assert.equal(host.last().event, 'invalidMove');
     assert.equal(host.last().payload.message, 'That square is not on the board');
   }
   assert.deepEqual(roomManager.getRoom(roomCode).gameState.board, {});
 });
 
-test('a malformed selectedCube is rejected', () => {
+test('a malformed move is rejected', () => {
   const { host, guest, roomCode, io } = startTwoPlayerGame({ cubesPerPlayer: 1 });
-  handleMakeMove(host, io, { roomCode, row: 10, col: 10 });
-  handleMakeMove(guest, io, { roomCode, row: 10, col: 11 });
-  handleMakeMove(host, io, { roomCode, row: 9, col: 11, selectedCube: { toString: () => '10,10' } });
-  assert.equal(host.last().payload.message, 'Selected cube is no longer valid');
+  handlePlace(host, io, { roomCode, row: 10, col: 10 });
+  handlePlace(guest, io, { roomCode, row: 10, col: 11 });
+  handleMove(host, io, { roomCode, from: '10,10', to: { row: 9, col: 11 } });
+  assert.equal(host.last().payload.code, 'BAD_ACTION');
+  handleMove(host, io, { roomCode, from: { row: 10, col: 10 }, to: { row: 9, col: 25 } });
+  assert.equal(host.last().payload.code, 'OFF_BOARD');
+  assert.equal(roomManager.getRoom(roomCode).gameState.board['10,10'], 0);
+});
+
+test('a valid move is applied and broadcast', () => {
+  const { host, guest, roomCode, io } = startTwoPlayerGame({ cubesPerPlayer: 1 });
+  handlePlace(host, io, { roomCode, row: 10, col: 10 });
+  handlePlace(guest, io, { roomCode, row: 10, col: 11 });
+  handleMove(host, io, { roomCode, from: { row: 10, col: 10 }, to: { row: 9, col: 11 } });
+  const state = roomManager.getRoom(roomCode).gameState;
+  assert.equal(state.board['10,10'], undefined);
+  assert.equal(state.board['9,11'], 0);
+  assert.equal(state.currentPlayer, 1);
+  const update = io.broadcasts.at(-1);
+  assert.equal(update.event, 'gameStateUpdate');
+  assert.equal(update.payload.gameState.board['9,11'], 0);
+});
+
+test('actions outside a started game, or from strangers, are refused', () => {
+  const { roomCode, io } = startTwoPlayerGame();
+  const stranger = makeSocket('stranger');
+  handlePlace(stranger, io, { roomCode, row: 0, col: 0 });
+  assert.equal(stranger.last().payload.message, 'You are not in this game');
+  handlePlace(stranger, io, { roomCode: 'NOPE00', row: 0, col: 0 });
+  assert.equal(stranger.last().payload.message, 'Game not started');
 });
 
 test('only the host can start the game', () => {
@@ -198,7 +225,7 @@ test('ready state uses the sender slot, not the slot in the message', () => {
 
 test('handlers tolerate a missing payload', () => {
   const socket = makeSocket('nobody');
-  handleMakeMove(socket, makeIo(), undefined);
+  handlePlace(socket, makeIo(), undefined);
   handleStartGame(socket, makeIo(), undefined);
   handleSetReady(socket, makeIo(), undefined);
   assert.equal(socket.emitted.length, 3);

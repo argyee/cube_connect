@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import roomManager from '../src/services/roomManager.js';
 import {
   handleStartGame,
-  handleMakeMove,
+  handlePlace,
+  handleMove,
   handleSkipTurn,
   handleSetTimerEnabled,
   handlePlayerRemoved
 } from '../src/controllers/gameController.js';
-import { getNextActivePlayer } from '../src/utils/gameLogic.js';
+import { getNextActivePlayer } from '../../shared/rules/index.js';
 import { TURN_SECONDS, hasTurnTimer, clearTurnTimer } from '../src/services/turnTimer.js';
 
 const makeSocket = (id) => {
@@ -81,7 +82,7 @@ test('getNextActivePlayer skips players who are out and wraps around', () => {
 
 test('a removed player is marked out and skipped when it was their turn', () => {
   const { sockets, roomCode, io, room } = startGame(3);
-  handleMakeMove(sockets[0], io, { roomCode, row: 10, col: 10 });
+  handlePlace(sockets[0], io, { roomCode, row: 10, col: 10 });
   assert.equal(room.gameState.currentPlayer, 1);
 
   removePlayer(io, roomCode, 1);
@@ -97,9 +98,9 @@ test('turn order keeps skipping a removed player on later turns', () => {
   removePlayer(io, roomCode, 1);
   assert.equal(room.gameState.currentPlayer, 0);
 
-  handleMakeMove(sockets[0], io, { roomCode, row: 10, col: 10 });
+  handlePlace(sockets[0], io, { roomCode, row: 10, col: 10 });
   assert.equal(room.gameState.currentPlayer, 2);
-  handleMakeMove(sockets[2], io, { roomCode, row: 10, col: 11 });
+  handlePlace(sockets[2], io, { roomCode, row: 10, col: 11 });
   assert.equal(room.gameState.currentPlayer, 0);
   handleSkipTurn(sockets[0], io, { roomCode });
   assert.equal(room.gameState.currentPlayer, 2);
@@ -131,23 +132,35 @@ test('the server skips the turn when the timer runs out', () => {
   assert.equal(typeof update.serverTime, 'number');
 });
 
-test('a move resets the clock but selecting a cube does not', () => {
+test('placing and moving both reset the clock', () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   const { sockets, roomCode, io, room } = startGame(2);
   handleSetTimerEnabled(sockets[0], io, { roomCode, enabled: true });
 
   mock.timers.tick(30_000);
-  handleMakeMove(sockets[0], io, { roomCode, row: 10, col: 10 });
+  handlePlace(sockets[0], io, { roomCode, row: 10, col: 10 });
   assert.equal(room.gameState.currentPlayer, 1);
   assert.equal(room.gameState.turnEndsAt, 30_000 + TURN_SECONDS * 1000);
 
-  // Movement phase: put both players out of cubes, then select without moving
-  room.gameState.players.forEach(p => { p.cubesLeft = 0; });
-  room.gameState.board['10,11'] = 1;
+  // Movement phase: both players out of cubes, player 2 moves their cube
+  room.gameState = {
+    ...room.gameState,
+    board: { ...room.gameState.board, '10,11': 1 },
+    players: room.gameState.players.map(p => ({ ...p, cubesLeft: 0 }))
+  };
   mock.timers.tick(10_000);
-  handleMakeMove(sockets[1], io, { roomCode, row: 10, col: 11 });
-  assert.equal(room.gameState.selectedCube, '10,11');
-  assert.equal(room.gameState.turnEndsAt, 30_000 + TURN_SECONDS * 1000);
+  handleMove(sockets[1], io, { roomCode, from: { row: 10, col: 11 }, to: { row: 11, col: 10 } });
+  assert.equal(room.gameState.currentPlayer, 0);
+  assert.equal(room.gameState.turnEndsAt, 40_000 + TURN_SECONDS * 1000);
+});
+
+test('a rejected action does not reset the clock', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const { sockets, roomCode, io, room } = startGame(2);
+  handleSetTimerEnabled(sockets[0], io, { roomCode, enabled: true });
+  mock.timers.tick(5_000);
+  handlePlace(sockets[0], io, { roomCode, row: 25, col: 0 });
+  assert.equal(room.gameState.turnEndsAt, TURN_SECONDS * 1000);
 });
 
 test('turning the timer off clears the deadline and stops auto-skips', () => {
@@ -174,10 +187,10 @@ test('the timer stops once the game is won', () => {
   const { sockets, roomCode, io, room } = startGame(2);
   handleSetTimerEnabled(sockets[0], io, { roomCode, enabled: true });
   for (let c = 0; c < 3; c++) {
-    handleMakeMove(sockets[0], io, { roomCode, row: 10, col: 10 + c });
-    handleMakeMove(sockets[1], io, { roomCode, row: 11, col: 10 + c });
+    handlePlace(sockets[0], io, { roomCode, row: 10, col: 10 + c });
+    handlePlace(sockets[1], io, { roomCode, row: 11, col: 10 + c });
   }
-  handleMakeMove(sockets[0], io, { roomCode, row: 10, col: 13 });
+  handlePlace(sockets[0], io, { roomCode, row: 10, col: 13 });
   assert.ok(room.gameState.winner);
   assert.equal(room.gameState.turnEndsAt, null);
   assert.equal(hasTurnTimer(roomCode), false);
