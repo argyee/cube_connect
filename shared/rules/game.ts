@@ -26,9 +26,18 @@ import {
   touchesAnyCube,
   canLiftCube,
   findWinningLine
-} from './board.js';
+} from './board.ts';
+import type {
+  ActionResult,
+  GameAction,
+  GameState,
+  MoveAction,
+  PlaceAction,
+  Player,
+  RuleErrorCode
+} from './types.ts';
 
-export const ERRORS = {
+export const ERRORS: Record<RuleErrorCode, string> = {
   BAD_ACTION: 'That action is not recognised',
   GAME_OVER: 'Game is over',
   NOT_YOUR_TURN: 'Not your turn',
@@ -43,10 +52,17 @@ export const ERRORS = {
   SAME_SQUARE: 'Move the cube to a different square'
 };
 
-const fail = (code) => ({ ok: false, error: { code, message: ERRORS[code] } });
+const fail = (code: RuleErrorCode): ActionResult => ({ ok: false, error: { code, message: ERRORS[code] } });
 
 /** A fresh game. `players` is a list of { name, color } (ids are assigned by index). */
-export const createGame = ({ players, cubesPerPlayer, winCondition, gridSize = GRID_SIZE }) => ({
+export interface NewGameOptions {
+  players: { name: string; color: string }[];
+  cubesPerPlayer: number;
+  winCondition: number;
+  gridSize?: number;
+}
+
+export const createGame = ({ players, cubesPerPlayer, winCondition, gridSize = GRID_SIZE }: NewGameOptions): GameState => ({
   board: {},
   players: players.map((p, i) => ({ ...p, id: i, cubesLeft: cubesPerPlayer })),
   currentPlayer: 0,
@@ -57,11 +73,11 @@ export const createGame = ({ players, cubesPerPlayer, winCondition, gridSize = G
 });
 
 /** True while the player still has cubes to place. */
-export const isPlacementPhase = (state, player = state.currentPlayer) =>
+export const isPlacementPhase = (state: GameState, player: number = state.currentPlayer): boolean =>
   state.players[player].cubesLeft > 0;
 
 /** Index of the next player after `current` who is still in the game. */
-export const getNextActivePlayer = (players, current) => {
+export const getNextActivePlayer = (players: Pick<Player, 'out'>[], current: number): number => {
   const count = players.length;
   for (let step = 1; step <= count; step++) {
     const candidate = (current + step) % count;
@@ -70,17 +86,23 @@ export const getNextActivePlayer = (players, current) => {
   return current;
 };
 
-const isPosition = (p) => p !== null && typeof p === 'object';
+const isPosition = (p: unknown): p is { row: unknown; col: unknown } => p !== null && typeof p === 'object';
 
 /** Shared checks for any action, before the type-specific rules. */
-const checkTurn = (state, action) => {
+const checkTurn = (state: GameState, action: { player: unknown }): ActionResult | null => {
   if (state.winner) return fail('GAME_OVER');
   if (action.player !== state.currentPlayer) return fail('NOT_YOUR_TURN');
   return null;
 };
 
 /** End the current player's turn: declare a win or pass to the next player. */
-const finishTurn = (state, board, players, row, col) => {
+const finishTurn = (
+  state: GameState,
+  board: GameState['board'],
+  players: Player[],
+  row: number,
+  col: number
+): GameState => {
   const playerId = state.players[state.currentPlayer].id;
   const line = findWinningLine(board, row, col, playerId, state.winCondition);
   return {
@@ -93,7 +115,7 @@ const finishTurn = (state, board, players, row, col) => {
   };
 };
 
-const applyPlace = (state, { row, col }) => {
+const applyPlace = (state: GameState, { row, col }: PlaceAction): ActionResult => {
   const gridSize = state.gridSize ?? GRID_SIZE;
   if (!isValidPosition(row, col, gridSize)) return fail('OFF_BOARD');
   if (!isPlacementPhase(state)) return fail('NO_CUBES_LEFT');
@@ -111,7 +133,7 @@ const applyPlace = (state, { row, col }) => {
   return { ok: true, state: finishTurn(state, board, players, row, col) };
 };
 
-const applyMove = (state, { from, to }) => {
+const applyMove = (state: GameState, { from, to }: MoveAction): ActionResult => {
   const gridSize = state.gridSize ?? GRID_SIZE;
   if (!isPosition(from) || !isPosition(to)) return fail('BAD_ACTION');
   if (!isValidPosition(from.row, from.col, gridSize) || !isValidPosition(to.row, to.col, gridSize)) {
@@ -139,19 +161,30 @@ const applyMove = (state, { from, to }) => {
   return { ok: true, state: finishTurn(state, board, state.players, to.row, to.col) };
 };
 
-const applySkip = (state) => ({
+const applySkip = (state: GameState): ActionResult => ({
   ok: true,
   state: { ...state, currentPlayer: getNextActivePlayer(state.players, state.currentPlayer) }
 });
 
-export const applyAction = (state, action) => {
+/**
+ * Apply one action. `action` is typed loosely on purpose: it may come straight
+ * off the network, and every field is checked here before it is trusted.
+ */
+export const applyAction = (state: GameState, action: unknown): ActionResult => {
   if (!action || typeof action !== 'object') return fail('BAD_ACTION');
-  const handler = { place: applyPlace, move: applyMove, skip: applySkip }[action.type];
-  if (!handler) return fail('BAD_ACTION');
+  const candidate = action as GameAction;
+  if (candidate.type !== 'place' && candidate.type !== 'move' && candidate.type !== 'skip') {
+    return fail('BAD_ACTION');
+  }
 
-  const turnError = checkTurn(state, action);
+  const turnError = checkTurn(state, candidate);
   if (turnError) return turnError;
-  return handler(state, action);
+
+  switch (candidate.type) {
+    case 'place': return applyPlace(state, candidate);
+    case 'move': return applyMove(state, candidate);
+    case 'skip': return applySkip(state);
+  }
 };
 
 /**
@@ -159,7 +192,7 @@ export const applyAction = (state, action) => {
  * board. If it was their turn, play passes on; if only one player remains,
  * that player wins. Returns the new state.
  */
-export const removePlayer = (state, player) => {
+export const removePlayer = (state: GameState, player: number): GameState => {
   if (!state.players[player] || state.players[player].out) return state;
 
   const players = state.players.map((p, i) => (i === player ? { ...p, out: true } : p));

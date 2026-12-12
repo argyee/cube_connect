@@ -9,7 +9,7 @@ import {
   handleSetTimerEnabled,
   handlePlayerRemoved
 } from '../src/controllers/gameController.js';
-import { getNextActivePlayer } from '../../shared/rules/index.js';
+import { getNextActivePlayer } from '../../shared/rules/index.ts';
 import { TURN_SECONDS, hasTurnTimer, clearTurnTimer } from '../src/services/turnTimer.js';
 
 const makeSocket = (id) => {

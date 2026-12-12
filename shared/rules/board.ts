@@ -4,46 +4,50 @@
  * squares with `=== undefined`, never by truthiness.
  */
 
+import type { Board, CubeKey, Position } from './types.ts';
+
 export const GRID_SIZE = 20;
 
-export const getCubeKey = (row, col) => `${row},${col}`;
+export const getCubeKey = (row: number, col: number): CubeKey => `${row},${col}`;
 
-export const parseCubeKey = (key) => {
+export const parseCubeKey = (key: CubeKey): Position => {
   const [row, col] = key.split(',').map(Number);
   return { row, col };
 };
 
 /** True when row/col are integers on a board of the given size. */
-export const isValidPosition = (row, col, gridSize = GRID_SIZE) =>
+export const isValidPosition = (row: unknown, col: unknown, gridSize: number = GRID_SIZE): boolean =>
+  typeof row === 'number' &&
+  typeof col === 'number' &&
   Number.isInteger(row) &&
   Number.isInteger(col) &&
   row >= 0 && row < gridSize &&
   col >= 0 && col < gridSize;
 
 /** True when key is a "row,col" string for a square on the board. */
-export const isValidCubeKey = (key, gridSize = GRID_SIZE) => {
+export const isValidCubeKey = (key: unknown, gridSize: number = GRID_SIZE): key is CubeKey => {
   if (typeof key !== 'string' || !/^\d+,\d+$/.test(key)) return false;
   const { row, col } = parseCubeKey(key);
   return isValidPosition(row, col, gridSize);
 };
 
-export const isOccupied = (board, key) => board[key] !== undefined;
+export const isOccupied = (board: Board, key: CubeKey): boolean => board[key] !== undefined;
 
 /** The four orthogonal neighbours (connectivity never uses diagonals). */
-export const getAdjacentPositions = (row, col) => [
+export const getAdjacentPositions = (row: number, col: number): Position[] => [
   { row: row - 1, col },
   { row: row + 1, col },
   { row, col: col - 1 },
   { row, col: col + 1 }
 ];
 
-export const touchesAnyCube = (row, col, board) =>
+export const touchesAnyCube = (row: number, col: number, board: Board): boolean =>
   getAdjacentPositions(row, col).some(pos => isOccupied(board, getCubeKey(pos.row, pos.col)));
 
 /** Groups of orthogonally connected cubes, each a Set of keys. */
-export const getConnectedComponents = (board) => {
-  const visited = new Set();
-  const components = [];
+export const getConnectedComponents = (board: Board): Set<CubeKey>[] => {
+  const visited = new Set<CubeKey>();
+  const components: Set<CubeKey>[] = [];
 
   for (const start of Object.keys(board)) {
     if (visited.has(start)) continue;
@@ -52,7 +56,7 @@ export const getConnectedComponents = (board) => {
     visited.add(start);
 
     while (queue.length > 0) {
-      const { row, col } = parseCubeKey(queue.shift());
+      const { row, col } = parseCubeKey(queue.shift() as CubeKey);
       for (const pos of getAdjacentPositions(row, col)) {
         const key = getCubeKey(pos.row, pos.col);
         if (isOccupied(board, key) && !visited.has(key)) {
@@ -68,7 +72,7 @@ export const getConnectedComponents = (board) => {
   return components;
 };
 
-const withoutCube = (board, key) => {
+const withoutCube = (board: Board, key: CubeKey): Board => {
   const next = { ...board };
   delete next[key];
   return next;
@@ -78,13 +82,13 @@ const withoutCube = (board, key) => {
  * Whether the cube at `key` can be lifted: every other cube on the board
  * must stay in one connected group without it.
  */
-export const canLiftCube = (board, key) => getConnectedComponents(withoutCube(board, key)).length <= 1;
+export const canLiftCube = (board: Board, key: CubeKey): boolean => getConnectedComponents(withoutCube(board, key)).length <= 1;
 
 /**
  * The cubes that would be cut off if the cube at `key` were lifted: every
  * cube outside the largest remaining group. Empty when lifting is allowed.
  */
-export const getDisconnectedCubes = (board, key) => {
+export const getDisconnectedCubes = (board: Board, key: CubeKey): CubeKey[] => {
   const components = getConnectedComponents(withoutCube(board, key));
   if (components.length <= 1) return [];
   const largest = components.reduce((a, b) => (b.size > a.size ? b : a));
@@ -102,7 +106,13 @@ const DIRECTIONS = [
  * Whether the cube at row/col completes a line of `winCondition` or more of
  * the player's cubes in any direction. Returns the whole line when it does.
  */
-export const findWinningLine = (board, row, col, playerId, winCondition) => {
+export const findWinningLine = (
+  board: Board,
+  row: number,
+  col: number,
+  playerId: number,
+  winCondition: number
+): CubeKey[] | null => {
   for (const { dr, dc } of DIRECTIONS) {
     const line = [getCubeKey(row, col)];
     for (let i = 1; board[getCubeKey(row + dr * i, col + dc * i)] === playerId; i++) {

@@ -9,7 +9,7 @@ import {
   handleSetReady,
   handleSetNotReady
 } from '../src/controllers/gameController.js';
-import { isValidPosition, isValidCubeKey } from '../../shared/rules/index.js';
+import { isValidPosition, isValidCubeKey } from '../../shared/rules/index.ts';
 
 // Minimal stand-ins for a Socket.IO socket and server that record what was emitted.
 const makeSocket = (id) => {

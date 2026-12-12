@@ -1,4 +1,13 @@
-export const GRID_SIZE = 20;
+import {
+  MIN_PLAYERS,
+  MAX_PLAYERS,
+  MIN_CUBES_PER_PLAYER,
+  MAX_CUBES_PER_PLAYER,
+  MIN_WIN_CONDITION,
+  MAX_WIN_CONDITION
+} from '@shared/protocol/limits';
+
+export { GRID_SIZE } from '@shared/rules';
 
 // Player color palette (supports up to 6 players)
 export const PLAYER_COLORS = [
@@ -10,14 +19,11 @@ export const PLAYER_COLORS = [
   '#ec4899'  // Pink
 ];
 
-// Player count limits
-export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 6;
+// Player count and cube limits (shared with the server, which enforces them)
+export { MIN_PLAYERS, MAX_PLAYERS, MIN_CUBES_PER_PLAYER, MAX_CUBES_PER_PLAYER };
 
 // Cube count settings
 export const INITIAL_CUBES = 14;
-export const MIN_CUBES_PER_PLAYER = 8;
-export const MAX_CUBES_PER_PLAYER = 20;
 
 // Recommended cube counts based on player count
 export const RECOMMENDED_CUBES = {
@@ -29,8 +35,8 @@ export const RECOMMENDED_CUBES = {
 };
 
 export const WIN_CONDITIONS = {
-  MIN: 4,
-  MAX: 6,
+  MIN: MIN_WIN_CONDITION,
+  MAX: MAX_WIN_CONDITION,
   DEFAULT: 4
 };
 

@@ -12,7 +12,7 @@ import {
   canLiftCube,
   getDisconnectedCubes,
   findWinningLine
-} from '../index.js';
+} from '../index.ts';
 
 // Build a board from rows of text: '.' empty, digits are player ids.
 const boardFrom = (...rows) => {
