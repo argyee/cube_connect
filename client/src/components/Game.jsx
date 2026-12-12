@@ -36,6 +36,7 @@ const Game = () => {
     resetGame,
     isOnlineMode,
     makeMove,
+    skipTurn,
     playerSlot,
     leaveRoom,
     showConnectivityHints,
@@ -107,15 +108,51 @@ const Game = () => {
 
     logger.debug('Game', 'Cell clicked in ' + (isOnlineMode ? 'online' : 'local') + ' mode', { row, col, key, selectedCube, isMovementPhase: isMovementPhase() });
 
-    // Use local game logic for both online and offline (then send move to server in online mode)
+    // ONLINE MODE: Send intent to server only, don't mutate local state
+    if (isOnlineMode) {
+      handleOnlineClick(row, col, key, playerId);
+      return;
+    }
+
+    // LOCAL MODE: Run full game logic locally
     if (isMovementPhase()) {
-      handleMovementPhase(row, col, key, playerId);
+      handleLocalMovementPhase(row, col, key, playerId);
     } else {
-      handlePlacementPhase(row, col, key, playerId);
+      handleLocalPlacementPhase(row, col, key, playerId);
     }
   };
 
-  const handlePlacementPhase = (row, col, key, playerId) => {
+  // Online mode: just send intent to server
+  const handleOnlineClick = (row, col, key, playerId) => {
+    if (isMovementPhase()) {
+      if (selectedCube) {
+        // Moving a selected cube to new position
+        makeMove(row, col, selectedCube);
+        setSelectedCube(null);
+        setDisconnectedCubes([]);
+      } else if (board[key] === playerId) {
+        // Selecting a cube to move - send to server, server will validate connectivity
+        makeMove(row, col);
+        // Optimistically show selection (server will confirm/reject)
+        setSelectedCube(key);
+        setDisconnectedCubes([]);
+      } else if (board[key] !== undefined) {
+        showToast("That's not your cube!", 'warning');
+      } else {
+        showToast('Select one of your cubes to move first', 'info');
+      }
+    } else {
+      // Placement phase - send to server
+      if (board[key] !== undefined) {
+        showToast('Square already occupied', 'error');
+        return;
+      }
+      makeMove(row, col);
+    }
+  };
+
+  // Local mode: placement phase with full game logic
+  const handleLocalPlacementPhase = (row, col, key, playerId) => {
     if (board[key] !== undefined) {
       showToast('Square already occupied', 'error');
       return;
@@ -142,11 +179,6 @@ const Game = () => {
       type: 'place'
     }]);
 
-    // In online mode, also send to server (server will validate and broadcast)
-    if (isOnlineMode) {
-      makeMove(row, col);
-    }
-
     const { isWin, winningLine: line } = checkWin(row, col, playerId, newBoard, winCondition);
     if (isWin) {
       setWinner(players[currentPlayer]);
@@ -159,19 +191,11 @@ const Game = () => {
     setCurrentPlayer((currentPlayer + 1) % players.length);
   };
 
-  const handleMovementPhase = (row, col, key, playerId) => {
-    logger.debug('Game', 'handleMovementPhase called', { row, col, key, playerId, selectedCube, isOnlineMode });
+  const handleLocalMovementPhase = (row, col, key, playerId) => {
+    logger.debug('Game', 'handleLocalMovementPhase called', { row, col, key, playerId, selectedCube });
     
     if (selectedCube) {
       logger.debug('Game', 'Moving cube', { from: selectedCube, to: key });
-
-      // In online mode, do not mutate local board; rely on server validation/broadcast
-      if (isOnlineMode) {
-        makeMove(row, col, selectedCube);
-        setSelectedCube(null);
-        setDisconnectedCubes([]);
-        return;
-      }
 
       if (board[key] !== undefined) {
         logger.debug('Game', 'Destination occupied', { key, value: board[key] });
@@ -228,29 +252,21 @@ const Game = () => {
       setCurrentPlayer((currentPlayer + 1) % players.length);
     } else {
       if (board[key] === playerId) {
-        if (!isOnlineMode) {
-          // Offline: block selection if moving would break connectivity
-          if (!canMoveCube(key, playerId, board)) {
-            if (showConnectivityHints) {
-              const disconnected = getDisconnectedCubes(key, playerId, board);
-              setDisconnectedCubes(disconnected);
-            }
-            showToast('Cannot move this cube - would break connectivity!', 'error');
-            return;
+        // Block selection if moving would break connectivity
+        if (!canMoveCube(key, playerId, board)) {
+          if (showConnectivityHints) {
+            const disconnected = getDisconnectedCubes(key, playerId, board);
+            setDisconnectedCubes(disconnected);
           }
+          showToast('Cannot move this cube - would break connectivity!', 'error');
+          return;
         }
-        // Online: allow selection; server will validate on move
         setSelectedCube(key);
         setDisconnectedCubes([]);
       } else if (board[key] !== undefined) {
         showToast("That's not your cube!", 'warning');
       } else {
         showToast('Select one of your cubes to move first', 'info');
-      }
-      
-      // In online mode, send cube selection to server
-      if (isOnlineMode && board[key] === playerId) {
-        makeMove(row, col);
       }
     }
   };
@@ -400,10 +416,8 @@ const Game = () => {
     setSelectedCube(null);
     setDisconnectedCubes([]);
     
-    // In online mode, send a skip turn action to the server
     if (isOnlineMode) {
-      // Emit a special move that the server interprets as a turn skip
-      makeMove(-1, -1);
+      skipTurn();
     } else {
       // In local mode, just advance the turn
       setCurrentPlayer((currentPlayer + 1) % players.length);

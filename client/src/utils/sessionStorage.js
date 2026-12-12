@@ -1,32 +1,5 @@
 // Session persistence utilities
-const SESSION_KEY = 'cubeConnectSession';
 import logger from './logger.js';
-
-export const saveSession = (data) => {
-  try {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(data));
-  } catch (e) {
-    logger.error('SessionStorage', 'Failed to save session', e);
-  }
-};
-
-export const loadSession = () => {
-  try {
-    const data = localStorage.getItem(SESSION_KEY);
-    return data ? JSON.parse(data) : null;
-  } catch (e) {
-    logger.error('SessionStorage', 'Failed to load session', e);
-    return null;
-  }
-};
-
-export const clearSession = () => {
-  try {
-    localStorage.removeItem(SESSION_KEY);
-  } catch (e) {
-    logger.error('SessionStorage', 'Failed to clear session', e);
-  }
-};
 
 export const saveRoomSession = ({ roomCode, playerSlot, playerName, maxPlayers, cubesPerPlayer, winCondition, intentionalLeave = false }) => {
   try {

@@ -148,6 +148,41 @@ export const handleStartGame = (socket, io, { roomCode }) => {
   });
 };
 
+export const handleSkipTurn = (socket, io, { roomCode }) => {
+  const room = roomManager.getRoom(roomCode);
+
+  if (!room || !room.started) {
+    logger.warn(`Skip turn attempt in non-started game: ${roomCode}`);
+    socket.emit('error', { message: 'Game not started' });
+    return;
+  }
+
+  const gameState = room.gameState;
+  const player = room.players.find(p => p.socketId === socket.id);
+
+  if (!player) {
+    logger.warn(`Skip turn from unregistered player in room ${roomCode}`);
+    socket.emit('error', { message: 'You are not in this game' });
+    return;
+  }
+
+  // Only the current player can skip their turn
+  if (player.slot !== gameState.currentPlayer) {
+    logger.debug(`Invalid skip: not player's turn in ${roomCode}`);
+    socket.emit('error', { message: "Not your turn" });
+    return;
+  }
+
+  logger.info(`Turn skipped in ${roomCode}: Player ${player.slot} (${player.name})`);
+  
+  // Clear any selected cube and advance turn
+  gameState.selectedCube = null;
+  gameState.currentPlayer = (gameState.currentPlayer + 1) % gameState.players.length;
+  
+  roomManager.updateGameState(roomCode, gameState);
+  io.to(roomCode).emit('gameStateUpdate', { gameState });
+};
+
 export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube }) => {
   const room = roomManager.getRoom(roomCode);
 
@@ -170,15 +205,6 @@ export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube })
   if (player.slot !== gameState.currentPlayer) {
     logger.debug(`Invalid move: wrong turn in ${roomCode}`);
     socket.emit('invalidMove', { message: "Not your turn" });
-    return;
-  }
-
-  // Handle turn timeout skip (row=-1, col=-1 is a special signal from client)
-  if (row === -1 && col === -1) {
-    logger.info(`Turn timeout skip in ${roomCode}: Player ${player.slot} (${player.name})`);
-    gameState.currentPlayer = (gameState.currentPlayer + 1) % gameState.players.length;
-    roomManager.updateGameState(roomCode, gameState);
-    io.to(roomCode).emit('gameStateUpdate', { gameState });
     return;
   }
 

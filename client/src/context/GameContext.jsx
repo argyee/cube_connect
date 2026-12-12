@@ -1,7 +1,7 @@
 import React, { useContext, useState, useEffect, useRef } from 'react';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { PLAYERS_CONFIG, INITIAL_CUBES, WIN_CONDITIONS } from '../utils/constants.js';
+import { INITIAL_CUBES, WIN_CONDITIONS, generatePlayers } from '../utils/constants.js';
 import { 
   saveRoomSession, 
   loadRoomSession, 
@@ -21,7 +21,7 @@ export const GameProvider = ({ children }) => {
   const [board, setBoard] = useState({});
   const [currentPlayer, setCurrentPlayer] = useState(0);
   const [players, setPlayers] = useState(
-    PLAYERS_CONFIG.map(p => ({ ...p, cubesLeft: INITIAL_CUBES }))
+    generatePlayers(3, [], INITIAL_CUBES)
   );
   const [selectedCube, setSelectedCube] = useState(null);
   const [winner, setWinner] = useState(null);
@@ -49,6 +49,7 @@ export const GameProvider = ({ children }) => {
   const socketRef = useRef(null);
   const socketReadyResolveRef = useRef(null);
   const socketReadyPromiseRef = useRef(null);
+  const lastCursorEmitRef = useRef(0); // Throttle cursor position emits
   if (!socketReadyPromiseRef.current) {
     socketReadyPromiseRef.current = new Promise((resolve) => {
       socketReadyResolveRef.current = resolve;
@@ -399,7 +400,13 @@ export const GameProvider = ({ children }) => {
 
       // If there's a saved room session and game was in progress, try to reconnect
       if (savedRoomSession && savedRoomSession.roomCode && savedGameState) {
+        logger.info('GameContext', 'Attempting auto-reconnect', {
+          roomCode: savedRoomSession.roomCode,
+          playerSlot: savedRoomSession.playerSlot
+        });
+        
         try {
+          // First, connect the socket
           await new Promise((resolve, reject) => {
             const onConnect = () => {
               cleanup();
@@ -425,13 +432,27 @@ export const GameProvider = ({ children }) => {
             }, 5000);
           });
 
-          // Emit reconnect with saved session data
-          newSocket.emit('reconnect', {
-            roomCode: savedRoomSession.roomCode,
-            playerSlot: savedRoomSession.playerSlot
+          // Emit reconnect and wait for response
+          await new Promise((resolve, reject) => {
+            newSocket.emit('reconnect', {
+              roomCode: savedRoomSession.roomCode,
+              playerSlot: savedRoomSession.playerSlot
+            }, (error) => {
+              if (error) {
+                reject(new Error(error));
+              } else {
+                resolve();
+              }
+            });
+            
+            // Timeout for reconnect response
+            setTimeout(() => reject(new Error('Reconnect response timeout')), 5000);
           });
+          
+          logger.info('GameContext', 'Auto-reconnect successful, navigating to game');
+          navigate('/game');
         } catch (error) {
-          logger.warn('Auto-reconnect failed, user will need to rejoin manually', error);
+          logger.warn('GameContext', 'Auto-reconnect failed, user will need to rejoin manually', error);
           // Clear saved sessions on auto-reconnect failure
           clearRoomSession();
           clearGameState();
@@ -506,7 +527,7 @@ export const GameProvider = ({ children }) => {
 
   const createRoom = async (winCond, playerCount = 3, cubesPerPlayer = INITIAL_CUBES, playerName = null) => {
     const activeSocket = socketRef.current || socket;
-    if (!activeSocket) return;
+    if (!activeSocket) throw new Error('Socket not initialized');
 
     try {
       await connectSocket();
@@ -517,11 +538,11 @@ export const GameProvider = ({ children }) => {
           reject(new Error('Room creation timeout'));
         }, 5000);
 
-        const handleRoomCreated = () => {
+        const handleRoomCreated = ({ roomCode: code }) => {
           clearTimeout(timeoutId);
           removeListeners();
           setIsOnlineMode(true);
-          resolve();
+          resolve(code); // Return the roomCode to caller
         };
 
         const handleError = ({ message }) => {
@@ -554,7 +575,7 @@ export const GameProvider = ({ children }) => {
 
   const joinRoom = async (code, playerName = null) => {
     const activeSocket = socketRef.current || socket;
-    if (!activeSocket) return;
+    if (!activeSocket) throw new Error('Socket not initialized');
 
     try {
       // Wait for connection before emitting
@@ -578,7 +599,7 @@ export const GameProvider = ({ children }) => {
               reject(new Error(err));
             } else {
               setIsOnlineMode(true);
-              resolve();
+              resolve(code); // Return the roomCode to caller
             }
           });
         } catch (e) {
@@ -695,8 +716,18 @@ export const GameProvider = ({ children }) => {
     }
   };
 
+  const skipTurn = () => {
+    if (isOnlineMode && socket && roomCode) {
+      socket.emit('skipTurn', { roomCode });
+    }
+  };
+
   const sendCursorPosition = (row, col) => {
     if (isOnlineMode && socket && roomCode) {
+      // Throttle cursor emits to 50ms intervals to reduce network chatter
+      const now = Date.now();
+      if (now - lastCursorEmitRef.current < 50) return;
+      lastCursorEmitRef.current = now;
       socket.emit('cursorMove', { roomCode, row, col });
     }
   };
@@ -726,7 +757,7 @@ export const GameProvider = ({ children }) => {
   const resetGame = () => {
     setBoard({});
     setCurrentPlayer(0);
-    setPlayers(PLAYERS_CONFIG.map(p => ({ ...p, cubesLeft: INITIAL_CUBES })));
+    setPlayers(generatePlayers(3, [], INITIAL_CUBES));
     setSelectedCube(null);
     setWinner(null);
     setWinningLine([]);
@@ -747,7 +778,7 @@ export const GameProvider = ({ children }) => {
       }
     } else {
       // Default configuration
-      setPlayers(PLAYERS_CONFIG.map(p => ({ ...p, cubesLeft: INITIAL_CUBES })));
+      setPlayers(generatePlayers(3, [], INITIAL_CUBES));
     }
     
     // Initialize empty board - will be populated by Game component
@@ -823,6 +854,7 @@ export const GameProvider = ({ children }) => {
     toggleReady,
     startOnlineGame,
     makeMove,
+    skipTurn,
     sendCursorPosition,
     sendEmote,
     setTimerEnabledOnline,

@@ -25,35 +25,6 @@ export const touchesAnyCube = (row, col, board) => {
   return adjacent.some(pos => board[getCubeKey(pos.row, pos.col)] !== undefined);
 };
 
-export const checkConnectivity = (playerId, board, excludeKey = null) => {
-  const playerCubes = Object.entries(board)
-    .filter(([key, val]) => val === playerId && key !== excludeKey)
-    .map(([key]) => key);
-
-  if (playerCubes.length <= 1) return true;
-
-  const remainingSet = new Set(playerCubes);
-  const visited = new Set();
-  const queue = [playerCubes[0]];
-  visited.add(playerCubes[0]);
-
-  while (queue.length > 0) {
-    const current = queue.shift();
-    const { row, col } = parseCubeKey(current);
-    const adjacent = getAdjacentPositions(row, col);
-
-    for (const pos of adjacent) {
-      const key = getCubeKey(pos.row, pos.col);
-      if (remainingSet.has(key) && !visited.has(key)) {
-        visited.add(key);
-        queue.push(key);
-      }
-    }
-  }
-
-  return visited.size === remainingSet.size;
-};
-
 export const canMoveCube = (cubeKey, playerId, board) => {
   // Simulate removing the cube
   const tempBoard = { ...board };

@@ -1,5 +1,5 @@
 import { getCubeKey, parseCubeKey, getAdjacentPositions, isValidPosition } from './boardUtils.js';
-import { GRID_SIZE, PLAYERS_CONFIG, INITIAL_CUBES } from './constants.js';
+import { GRID_SIZE, INITIAL_CUBES, generatePlayers } from './constants.js';
 import logger from './logger.js';
 
 /**
@@ -41,7 +41,7 @@ const wouldCreateWin = (row, col, playerId, testBoard, winCondition) => {
  */
 export const generateRandomBoard = (winCondition, players = [], cubesPerPlayerOverride = null) => {
   try {
-    const activePlayers = (players && players.length > 0 ? players : PLAYERS_CONFIG).map(p => ({ ...p }));
+    const activePlayers = (players && players.length > 0 ? players : generatePlayers(3, [], INITIAL_CUBES)).map(p => ({ ...p }));
     const newBoard = {};
 
     // Target ~80% of each player's available cubes so movement phase is quickly reachable
@@ -128,6 +128,6 @@ export const generateRandomBoard = (winCondition, players = [], cubesPerPlayerOv
     return { board: newBoard, players: updatedPlayers };
   } catch (error) {
     logger.error('BoardGeneration', 'Error generating random board', { winCondition, error: error.message });
-    return { board: {}, players: players && players.length > 0 ? players : PLAYERS_CONFIG };
+    return { board: {}, players: players && players.length > 0 ? players : generatePlayers(3, [], INITIAL_CUBES) };
   }
 };

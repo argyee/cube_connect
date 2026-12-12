@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/useGame';
-import { PLAYERS_CONFIG, WIN_CONDITIONS, MIN_PLAYERS, MAX_PLAYERS, RECOMMENDED_CUBES } from '../utils/constants';
+import { WIN_CONDITIONS, MIN_PLAYERS, MAX_PLAYERS, RECOMMENDED_CUBES } from '../utils/constants';
 import PlayerSetup from '../components/PlayerSetup';
 import { Users, Box } from 'lucide-react';
 import { loadRoomSession, clearRoomSession } from '../utils/sessionStorage';
@@ -22,14 +22,8 @@ const HomePage = () => {
     connectSocket,
     connectionError,
     setConnectionError,
-    gameStarted,
-    roomCode,
-    playerSlot,
-    isInRoom,
-    isConnected,
-    leaveRoom
+    gameStarted
   } = useGame();
-  const location = useLocation();
 
   const [mode, setMode] = useState('menu'); // 'menu', 'local-setup', 'online-setup', 'join-setup'
   const [joinCode, setJoinCode] = useState('');
@@ -58,149 +52,18 @@ const HomePage = () => {
     }
   }, [connectionError, setConnectionError]);
 
-  // Check if user can rejoin a room - refresh when returning to menu
+  // Load saved session on mount and when returning to menu
   useEffect(() => {
     if (mode === 'menu') {
       const session = loadRoomSession();
       if (session && session.roomCode) {
         setSavedRoomSession(session);
-        logger.info('HomePage', 'Saved room session found on menu load', session);
-        
-        if (!session.intentionalLeave && session.playerSlot !== null && session.playerSlot !== undefined) {
-          logger.info('HomePage', 'Auto-reconnecting to active game', {
-            roomCode: session.roomCode,
-            playerSlot: session.playerSlot
-          });
-          handleAutoReconnect(session);
-        }
+        logger.info('HomePage', 'Saved room session found', session);
       } else {
-        logger.debug('HomePage', 'No saved room session found (or expired)');
         setSavedRoomSession(null);
       }
     }
   }, [mode]);
-
-  // When hitting home while still in a room, leave and clear pending auto-navigation
-  // Track if we were in a room on the previous render to detect intentional navigation back
-  const wasInRoomRef = useRef(false);
-  const isCreatingRoomRef = useRef(false);
-  
-  useEffect(() => {
-    // Only leave room if:
-    // 1. User is on homepage
-    // 2. User is in a room
-    // 3. User was in a room on previous render (not just joining)
-    // 4. User is not currently in the process of creating a room
-    if (location.pathname === '/' && isInRoom && wasInRoomRef.current && !isCreatingRoomRef.current) {
-      logger.warn('HomePage', 'User navigated back to home while in room. Leaving room', { roomCode });
-      leaveRoom();
-    }
-    wasInRoomRef.current = isInRoom;
-  }, [location.pathname, isInRoom, leaveRoom, roomCode]);
-
-  useEffect(() => {
-    if (mode === 'online-setup' && isInRoom && roomCode && savedRoomSession?.roomCode !== roomCode) {
-      logger.info('HomePage', 'New room created, clearing stale saved session', { oldRoom: savedRoomSession?.roomCode, newRoom: roomCode });
-      setSavedRoomSession(null);
-    }
-  }, [isInRoom, roomCode, mode, savedRoomSession]);
-
-  const handleAutoReconnect = async (session) => {
-    setIsConnecting(true);
-    const timeoutId = setTimeout(() => {
-      setConnectionTimeout(true);
-      toast.info('Taking longer than expected to connect...');
-    }, 5000);
-
-    try {
-      await connectSocket();
-      await reconnectToGame(session.roomCode, session.playerSlot);
-      toast.success(`Reconnecting to game in room ${session.roomCode}...`);
-    } catch (error) {
-      logger.error('HomePage', 'Auto-reconnect failed', error);
-      toast.error('Could not reconnect to game. Please rejoin manually.');
-    } finally {
-      clearTimeout(timeoutId);
-      setIsConnecting(false);
-      setConnectionTimeout(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!isInRoom) {
-      logger.debug('HomePage', 'isInRoom=false, reloading saved session');
-      const session = loadRoomSession();
-      
-      if (session && session.roomCode) {
-        setSavedRoomSession(session);
-        logger.info('HomePage', 'Loaded saved session', { room: session.roomCode, slot: session.playerSlot, intentionalLeave: session.intentionalLeave });
-        
-        if (!session.intentionalLeave && session.playerSlot !== null && session.playerSlot !== undefined) {
-          logger.info('HomePage', 'Auto-reconnecting to active game after accidental disconnect', {
-            roomCode: session.roomCode,
-            playerSlot: session.playerSlot
-          });
-          handleAutoReconnect(session);
-        } else if (session.intentionalLeave) {
-          logger.info('HomePage', 'Intentional leave detected. Keeping session for manual rejoin');
-          const sessionForRejoin = { ...session, intentionalLeave: false };
-          setSavedRoomSession(sessionForRejoin);
-        }
-      } else {
-        logger.warn('HomePage', 'No saved session found after leaving room');
-        setSavedRoomSession(null);
-      }
-    }
-  }, [isInRoom]);
-
-  useEffect(() => {
-    logger.debug('HomePage', 'Navigation effect triggered', {
-      isInRoom,
-      roomCode,
-      savedCode: savedRoomSession?.roomCode,
-      savedSlot: savedRoomSession?.playerSlot,
-      gameStarted,
-      pathname: location.pathname,
-      isCreatingRoom: isCreatingRoomRef.current
-    });
-
-    // Don't auto-navigate if user is already on home page UNLESS they're creating/joining a room
-    if (location.pathname === '/' && !isCreatingRoomRef.current) {
-      logger.debug('HomePage', 'User is on homepage and not creating room, skipping auto-navigation');
-      return;
-    }
-
-    if (isInRoom && roomCode) {
-      // Reset the creating room flag once navigation is triggered
-      if (isCreatingRoomRef.current) {
-        logger.info('HomePage', 'Navigating away from homepage after room creation');
-        isCreatingRoomRef.current = false;
-      }
-
-      if (savedRoomSession && savedRoomSession.roomCode !== roomCode) {
-        logger.warn('HomePage', 'Stale session mismatch. Skipping redirect', { savedRoom: savedRoomSession.roomCode, currentRoom: roomCode });
-        return;
-      }
-
-      const sessionMatchesRoom = savedRoomSession && savedRoomSession.roomCode === roomCode;
-      const hasActiveGame = gameStarted || (sessionMatchesRoom && savedRoomSession.playerSlot !== null && savedRoomSession.playerSlot !== undefined);
-      logger.debug('HomePage', 'Route decision', {
-        sessionMatchesRoom,
-        hasActiveGame,
-        gameStarted,
-        target: hasActiveGame ? '/game' : `/lobby/${roomCode}`
-      });
-      if (hasActiveGame) {
-        logger.info('HomePage', 'Navigating to game (active game)', { roomCode, gameStarted });
-        navigate('/game');
-      } else {
-        logger.info('HomePage', 'Navigating to lobby (new/rejoin lobby)', { roomCode, sessionMatchesRoom });
-        navigate(`/lobby/${roomCode}`);
-      }
-    } else {
-      logger.debug('HomePage', 'Navigation conditions unmet', { isInRoom, roomCode });
-    }
-  }, [isInRoom, roomCode, savedRoomSession, gameStarted, navigate, location.pathname]);
 
   const handleStartLocal = (config) => {
     startLocalGame(config);
@@ -220,7 +83,6 @@ const HomePage = () => {
     logger.info('HomePage', 'Creating room', { maxPlayers, cubesPerPlayer, winCondition, playerName });
     setIsConnecting(true);
     setConnectionTimeout(false);
-    isCreatingRoomRef.current = true; // Mark that we're creating a room
     
     const timeoutId = setTimeout(() => {
       setConnectionTimeout(true);
@@ -228,18 +90,16 @@ const HomePage = () => {
     }, 5000);
 
     try {
-      await createRoom(winCondition, maxPlayers, cubesPerPlayer, playerName || null);
-      logger.info('HomePage', 'Room creation completed. Waiting for navigation effect', { isInRoom, roomCode });
-      // Navigation will happen via the navigation effect
+      const newRoomCode = await createRoom(winCondition, maxPlayers, cubesPerPlayer, playerName || null);
+      logger.info('HomePage', 'Room created, navigating to lobby', { roomCode: newRoomCode });
+      navigate(`/lobby/${newRoomCode}`);
     } catch (error) {
       logger.error('HomePage', 'Failed to create room', error);
       toast.error('Failed to create room. Please try again.');
-      isCreatingRoomRef.current = false; // Reset on error
     } finally {
       clearTimeout(timeoutId);
       setIsConnecting(false);
       setConnectionTimeout(false);
-      // Keep isCreatingRoomRef true until after navigation completes
     }
   };
 
@@ -260,7 +120,6 @@ const HomePage = () => {
     
     setIsConnecting(true);
     setConnectionTimeout(false);
-    isCreatingRoomRef.current = true; // Mark that we're joining a room (same as creating)
     
     const timeoutId = setTimeout(() => {
       setConnectionTimeout(true);
@@ -268,16 +127,16 @@ const HomePage = () => {
     }, 5000);
 
     try {
-      await joinRoom(joinCode.toUpperCase(), playerName || null);
+      const joinedRoomCode = await joinRoom(joinCode.toUpperCase(), playerName || null);
+      logger.info('HomePage', 'Joined room, navigating to lobby', { roomCode: joinedRoomCode });
+      navigate(`/lobby/${joinedRoomCode}`);
     } catch (error) {
       logger.error('HomePage', 'Failed to join room', error);
       toast.error('Failed to join room. Please check the code and try again.');
-      isCreatingRoomRef.current = false; // Reset on error
     } finally {
       clearTimeout(timeoutId);
       setIsConnecting(false);
       setConnectionTimeout(false);
-      // Keep isCreatingRoomRef true until after navigation completes
     }
   };
 
@@ -297,24 +156,29 @@ const HomePage = () => {
 
     try {
       if (savedRoomSession.playerSlot !== null && savedRoomSession.playerSlot !== undefined) {
+        // Rejoin active game
         logger.info('HomePage', 'Attempting to reconnect to active game', {
           roomCode: savedRoomSession.roomCode,
           playerSlot: savedRoomSession.playerSlot
         });
         await connectSocket();
         await reconnectToGame(savedRoomSession.roomCode, savedRoomSession.playerSlot);
-        toast.success(`Reconnecting to game in room ${savedRoomSession.roomCode}...`);
+        toast.success(`Reconnecting to game...`);
+        navigate('/game');
       } else {
+        // Rejoin lobby
         logger.info('HomePage', 'Attempting to rejoin lobby', {
           roomCode: savedRoomSession.roomCode
         });
         const nameToUse = savedRoomSession.playerName || playerName || `Player ${Math.floor(Math.random() * 1000)}`;
-        await joinRoom(savedRoomSession.roomCode, nameToUse);
-        toast.success(`Rejoining room ${savedRoomSession.roomCode}...`);
+        const joinedCode = await joinRoom(savedRoomSession.roomCode, nameToUse);
+        toast.success(`Rejoining room ${joinedCode}...`);
+        navigate(`/lobby/${joinedCode}`);
       }
     } catch (error) {
       if (error.message.includes('no longer exists') || error.message.includes('not found')) {
         logger.info('HomePage', 'Room expired (all players left). Clearing saved session');
+        clearRoomSession();
         setSavedRoomSession(null);
         toast.info('That game has ended. Start a new game or join another room.');
       } else {

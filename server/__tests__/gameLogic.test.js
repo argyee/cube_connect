@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getCubeKey, checkWin, canMoveCube, checkConnectivity } from '../src/utils/gameLogic.js';
+import { getCubeKey, checkWin, canMoveCube } from '../src/utils/gameLogic.js';
 
 test('checkWin detects horizontal win', () => {
   const board = {};
@@ -40,12 +40,14 @@ test('canMoveCube prevents breaking connectivity', () => {
   assert.strictEqual(canMoveEnd, true);
 });
 
-test('checkConnectivity returns true for connected set', () => {
+test('canMoveCube returns true for connected cubes after removal', () => {
+  // L-shaped layout: removing corner still leaves connected set
   const board = {};
   board[getCubeKey(1,1)] = 2;
   board[getCubeKey(1,2)] = 2;
   board[getCubeKey(2,2)] = 2;
 
-  const connected = checkConnectivity(2, board);
-  assert.strictEqual(connected, true);
+  // Removing corner cube should keep remaining cubes connected
+  const canMove = canMoveCube(getCubeKey(1,1), 2, board);
+  assert.strictEqual(canMove, true);
 });
