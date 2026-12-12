@@ -1,4 +1,4 @@
-import { getCubeKey, parseCubeKey, getAdjacentPositions, isValidPosition } from './boardUtils.js';
+import { getCubeKey, parseCubeKey, getAdjacentPositions, isValidPosition } from '@shared/rules';
 import { GRID_SIZE, INITIAL_CUBES, generatePlayers } from './constants.js';
 import logger from './logger.js';
 

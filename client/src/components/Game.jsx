@@ -9,9 +9,7 @@ import GameInfo from './GameInfo';
 import MoveHistory from './MoveHistory';
 import TurnTimer from './TurnTimer';
 import EmotePanel from './EmotePanel';
-import { getCubeKey, parseCubeKey, touchesAnyCube } from '../utils/boardUtils';
-import { checkWin } from '../utils/winDetection';
-import { canMoveCube, getDisconnectedCubes } from '../utils/connectivity';
+import { applyAction, canLiftCube, getDisconnectedCubes, getCubeKey, parseCubeKey } from '@shared/rules';
 import { generateRandomBoard } from '../utils/boardGeneration';
 import logger from '../utils/logger';
 import { toast } from 'react-toastify';
@@ -178,15 +176,12 @@ const Game = () => {
       return;
     }
 
-    if (!canMoveCube(draggedCubeKey, playerId, board)) {
-      if (showConnectivityHints) {
-        setDisconnectedCubes(getDisconnectedCubes(draggedCubeKey, playerId, board));
-      }
-      showToast('Cannot move this cube - would break connectivity!', 'error');
+    if (!canLiftCube(board, draggedCubeKey)) {
+      warnStuckCube(draggedCubeKey);
       return;
     }
 
-    moveCubeLocal(draggedCubeKey, toRow, toCol, targetCellKey, playerId);
+    moveCubeLocal(draggedCubeKey, toRow, toCol);
   };
 
   // Keep the ref pointing at the latest handleDrop so drag-end detection uses current state
@@ -226,11 +221,8 @@ const Game = () => {
         if (selectedCube === key) {
           setSelectedCube(null);
           setDisconnectedCubes([]);
-        } else if (!canMoveCube(key, playerId, board)) {
-          if (showConnectivityHints) {
-            setDisconnectedCubes(getDisconnectedCubes(key, playerId, board));
-          }
-          showToast('Cannot move this cube - would break connectivity!', 'error');
+        } else if (!canLiftCube(board, key)) {
+          warnStuckCube(key);
         } else {
           setSelectedCube(key);
           setDisconnectedCubes([]);
@@ -254,119 +246,77 @@ const Game = () => {
     }
   };
 
-  // Local mode: placement phase with full game logic
-  const handleLocalPlacementPhase = (row, col, key, playerId) => {
-    if (board[key] !== undefined) {
-      showToast('Square already occupied', 'error');
-      return;
+  // Local mode: the shared rules decide; this applies the result to the board state
+  const applyLocalAction = (action) => {
+    const result = applyAction(
+      { board, players, currentPlayer, winCondition, winner, winningLine },
+      { ...action, player: currentPlayer }
+    );
+    if (!result.ok) {
+      showToast(result.error.message, result.error.code === 'BREAKS_CONNECTIVITY' ? 'error' : 'warning');
+      return null;
     }
-
-    const isFirstCubeOfGame = Object.keys(board).length === 0;
-    if (!isFirstCubeOfGame && !touchesAnyCube(row, col, board)) {
-      showToast('Must touch an existing cube horizontally or vertically', 'warning');
-      return;
-    }
-
-    const newBoard = { ...board, [key]: playerId };
-    setBoard(newBoard);
-
-    const newPlayers = [...players];
-    newPlayers[currentPlayer].cubesLeft--;
-    setPlayers(newPlayers);
-
-    // Add to move history
-    setMoveHistory(prev => [...prev, {
-      playerId,
-      row,
-      col,
-      type: 'place'
-    }]);
-
-    const { isWin, winningLine: line } = checkWin(row, col, playerId, newBoard, winCondition);
-    if (isWin) {
-      setWinner(players[currentPlayer]);
-      setWinningLine(line);
-      return;
-    }
-
-    setWinningLine([]);
-
-    setCurrentPlayer((currentPlayer + 1) % players.length);
+    const next = result.state;
+    setBoard(next.board);
+    setPlayers(next.players);
+    setCurrentPlayer(next.currentPlayer);
+    setWinningLine(next.winningLine);
+    if (next.winner) setWinner(next.winner);
+    return next;
   };
 
-  // Local mode: move a cube from fromKey to (row, col), with adjacency and win checks
-  const moveCubeLocal = (fromKey, row, col, key, playerId) => {
-    logger.debug('Game', 'Moving cube', { from: fromKey, to: key });
-
-    if (board[key] !== undefined) {
-      showToast('Cannot move to occupied square', 'error');
-      setSelectedCube(null);
-      setDisconnectedCubes([]);
-      return;
+  const handleLocalPlacementPhase = (row, col, key, playerId) => {
+    if (applyLocalAction({ type: 'place', row, col })) {
+      setMoveHistory(prev => [...prev, { playerId, row, col, type: 'place' }]);
     }
+  };
 
-    // The destination must touch at least one cube once the moved cube is removed
-    const tempBoard = { ...board };
-    delete tempBoard[fromKey];
-    if (!touchesAnyCube(row, col, tempBoard)) {
-      showToast('Must move adjacent to an existing cube', 'warning');
-      setSelectedCube(null);
-      setDisconnectedCubes([]);
-      return;
-    }
-
-    const { row: fromRow, col: fromCol } = parseCubeKey(fromKey);
-
-    const newBoard = { ...board };
-    delete newBoard[fromKey];
-    newBoard[key] = playerId;
-    setBoard(newBoard);
+  // Local mode: move a cube from fromKey to (row, col)
+  const moveCubeLocal = (fromKey, row, col) => {
+    logger.debug('Game', 'Moving cube', { from: fromKey, to: getCubeKey(row, col) });
+    const playerId = players[currentPlayer].id;
+    const from = parseCubeKey(fromKey);
     setSelectedCube(null);
     setDisconnectedCubes([]);
 
-    setMoveHistory(prev => [...prev, {
-      playerId,
-      row,
-      col,
-      fromRow,
-      fromCol,
-      type: 'move'
-    }]);
-
-    const { isWin, winningLine: line } = checkWin(row, col, playerId, newBoard, winCondition);
-    if (isWin) {
-      setWinner(players[currentPlayer]);
-      setWinningLine(line);
-      return;
+    if (applyLocalAction({ type: 'move', from, to: { row, col } })) {
+      setMoveHistory(prev => [...prev, {
+        playerId,
+        row,
+        col,
+        fromRow: from.row,
+        fromCol: from.col,
+        type: 'move'
+      }]);
     }
+  };
 
-    setWinningLine([]);
-    setCurrentPlayer((currentPlayer + 1) % players.length);
+  // Show why a cube can't be lifted, highlighting the cubes it would cut off
+  const warnStuckCube = (key) => {
+    if (showConnectivityHints) {
+      setDisconnectedCubes(getDisconnectedCubes(board, key));
+    }
+    showToast('Cannot move this cube - would break connectivity!', 'error');
   };
 
   const handleLocalMovementPhase = (row, col, key, playerId) => {
-    logger.debug('Game', 'handleLocalMovementPhase called', { row, col, key, playerId, selectedCube });
-    
-    if (selectedCube) {
-      moveCubeLocal(selectedCube, row, col, key, playerId);
-    } else {
-      if (board[key] === playerId) {
-        // Block selection if moving would break connectivity
-        if (!canMoveCube(key, playerId, board)) {
-          if (showConnectivityHints) {
-            const disconnected = getDisconnectedCubes(key, playerId, board);
-            setDisconnectedCubes(disconnected);
-          }
-          showToast('Cannot move this cube - would break connectivity!', 'error');
-          return;
-        }
+    if (board[key] === playerId) {
+      // Clicking your own cube selects it, or deselects it if already selected
+      if (selectedCube === key) {
+        setSelectedCube(null);
+        setDisconnectedCubes([]);
+      } else if (!canLiftCube(board, key)) {
+        warnStuckCube(key);
+      } else {
         setSelectedCube(key);
         setDisconnectedCubes([]);
-      } else if (board[key] !== undefined) {
-        showToast("That's not your cube!", 'warning');
-      } else {
-        showToast('Select one of your cubes to move first', 'info');
       }
+    } else if (selectedCube) {
+      moveCubeLocal(selectedCube, row, col);
+    } else if (board[key] !== undefined) {
+      showToast("That's not your cube!", 'warning');
+    } else {
+      showToast('Select one of your cubes to move first', 'info');
     }
   };
 
@@ -405,7 +355,7 @@ const Game = () => {
     if (board[key] === currentPlayerId) {
       // Show which cubes would disconnect if this one is moved
       logger.debug('Game', 'Checking hover connectivity', { key, currentPlayerId, isMovementPhase: isMovementPhase(), isYourTurn, selectedCube });
-      const disconnected = getDisconnectedCubes(key, currentPlayerId, board);
+      const disconnected = getDisconnectedCubes(board, key);
       logger.debug('Game', 'Disconnected cubes on hover', { key, disconnected });
       setHoveredCube(key);
       setDisconnectedCubes(disconnected);
@@ -458,7 +408,11 @@ const Game = () => {
       // Local game: Reset board but stay in game (don't go to start screen)
       setBoard({});
       setCurrentPlayer(0);
-      setPlayers(players.map(p => ({ ...p, cubesLeft: p.cubesLeft || 14 }))); // Reset cubes but keep player config
+      // Give back every cube: the ones still in hand plus the ones on the board
+      setPlayers(players.map(p => ({
+        ...p,
+        cubesLeft: p.cubesLeft + Object.values(board).filter(id => id === p.id).length
+      })));
       setSelectedCube(null);
       setWinner(null);
       setWinningLine([]);

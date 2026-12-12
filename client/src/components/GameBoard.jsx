@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ZoomIn, ZoomOut, AlertTriangle } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import Cube from './Cube';
-import { getCubeKey } from '../utils/boardUtils';
+import { getCubeKey } from '@shared/rules';
 import { GRID_SIZE } from '../utils/constants';
 import { findPlayerById } from '../utils/playerUtils';
 

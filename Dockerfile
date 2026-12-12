@@ -4,6 +4,8 @@ WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm ci
 COPY client/ ./
+# The client imports the shared rules through the @shared alias (../shared)
+COPY shared /app/shared
 RUN npm run build
 
 # Stage 2: Build and run server with client
