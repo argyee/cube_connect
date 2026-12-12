@@ -1,22 +1,30 @@
-import roomManager from '../services/roomManager.js';
-import logger from '../utils/logger.js';
-import { applyAction, removePlayer } from '../../../shared/rules/index.ts';
-import { restartTurnTimer, clearTurnTimer } from '../services/turnTimer.js';
+import roomManager, { type PlayerRemovedEvent } from '../services/roomManager.ts';
+import logger from '../utils/logger.ts';
+import { applyAction, removePlayer, type GameState } from '../../../shared/rules/index.ts';
+import { restartTurnTimer, clearTurnTimer } from '../services/turnTimer.ts';
+import type { ClientEventPayload as Payload } from '../protocol/events.ts';
+import type { GameServer, GameSocket, Room } from '../types.ts';
+
+type Ack = (error: string | null, data?: { playerSlot: number }) => void;
+type GameAction =
+  | { type: 'skip' }
+  | { type: 'place'; row: number; col: number }
+  | { type: 'move'; from: { row: number; col: number }; to: { row: number; col: number } };
 
 // Send the authoritative state to everyone in the room. serverTime lets
 // clients correct for clock differences when counting down to turnEndsAt.
-const broadcastGameState = (io, roomCode, gameState) => {
+const broadcastGameState = (io: GameServer, roomCode: string, gameState: GameState) => {
   io.to(roomCode).emit('gameStateUpdate', { gameState, serverTime: Date.now() });
 };
 
 // Restart (or clear) the turn timer; on expiry the server skips the turn.
-const restartTimer = (io, room) => {
+const restartTimer = (io: GameServer, room: Room) => {
   restartTurnTimer(room, (roomCode) => handleTurnExpired(io, roomCode));
 };
 
 // The slot of the player behind this socket, or -1. Never trust a slot sent by the client.
-const getSocketSlot = (room, socket) => {
-  const player = room.players.find(p => p?.socketId === socket.id);
+const getSocketSlot = (room: Room, socket: Pick<GameSocket, 'id'>) => {
+  const player = room.players.find(p => p.socketId === socket.id);
   return player ? player.slot : -1;
 };
 
@@ -25,7 +33,13 @@ const getSocketSlot = (room, socket) => {
  * apply the shared rules as that player, store the result and broadcast it.
  * Rule violations go back to the sender only, as `rejectEvent`.
  */
-const runGameAction = (socket, io, roomCode, action, rejectEvent = 'invalidMove') => {
+const runGameAction = (
+  socket: GameSocket,
+  io: GameServer,
+  roomCode: string,
+  action: GameAction,
+  rejectEvent: 'invalidMove' | 'error' = 'invalidMove'
+) => {
   const room = roomManager.getRoom(roomCode);
   if (!room || !room.started || !room.gameState) {
     logger.warn(`${action.type} attempt in non-started game: ${roomCode}`);
@@ -58,7 +72,7 @@ const runGameAction = (socket, io, roomCode, action, rejectEvent = 'invalidMove'
   broadcastGameState(io, roomCode, room.gameState);
 };
 
-export const handleTurnExpired = (io, roomCode) => {
+export const handleTurnExpired = (io: GameServer, roomCode: string) => {
   const room = roomManager.getRoom(roomCode);
   if (!room?.started || !room.gameState) return;
 
@@ -71,7 +85,7 @@ export const handleTurnExpired = (io, roomCode) => {
   broadcastGameState(io, roomCode, room.gameState);
 };
 
-export const handleCreateRoom = (socket, { winCondition, playerCount, cubesPerPlayer, playerName }) => {
+export const handleCreateRoom = (socket: GameSocket, { winCondition, playerCount, cubesPerPlayer, playerName }: Payload<'createRoom'>) => {
   logger.info(`Create room request: win=${winCondition}, players=${playerCount}, cubes=${cubesPerPlayer}`);
   const room = roomManager.createRoom(winCondition, playerCount, cubesPerPlayer);
   const result = roomManager.joinRoom(room.code, socket.id, playerName);
@@ -95,7 +109,7 @@ export const handleCreateRoom = (socket, { winCondition, playerCount, cubesPerPl
   }
 };
 
-export const handleJoinRoom = (socket, io, { roomCode, playerName }, callback) => {
+export const handleJoinRoom = (socket: GameSocket, io: GameServer, { roomCode, playerName }: Payload<'joinRoom'>, callback?: Ack) => {
   logger.info(`Join room request: ${roomCode}`);
   const result = roomManager.joinRoom(roomCode, socket.id, playerName);
 
@@ -127,26 +141,17 @@ export const handleJoinRoom = (socket, io, { roomCode, playerName }, callback) =
   if (callback) callback(null, { playerSlot: result.playerSlot });
 };
 
-export const handleLeaveRoom = (socket) => {
+export const handleLeaveRoom = (socket: GameSocket) => {
   logger.info(`Leave room request`);
   const result = roomManager.leaveRoom(socket.id);
+  if (!result) return;
 
-  if (result && !result.roomDeleted) {
-    logger.info(`Player left room ${result.room.code}`);
-    socket.to(result.room.code).emit('playerLeft', {
-      players: result.room.players
-    });
-  } else if (result && result.roomDeleted) {
-    logger.info(`Room deleted (was empty): ${result.room?.code}`);
-  }
-
-  // Only call socket.leave when we have a valid room code
-  if (result && result.room && result.room.code) {
-    socket.leave(result.room.code);
-  }
+  logger.info(`Player left room ${result.room.code}`);
+  socket.to(result.room.code).emit('playerLeft', { players: result.room.players });
+  socket.leave(result.room.code);
 };
 
-export const handleStartGame = (socket, io, { roomCode } = {}) => {
+export const handleStartGame = (socket: GameSocket, io: GameServer, { roomCode }: Payload<'startGame'>) => {
   logger.info(`Start game request in room ${roomCode}`);
   const existingRoom = roomManager.getRoom(roomCode);
   if (!existingRoom) {
@@ -168,10 +173,9 @@ export const handleStartGame = (socket, io, { roomCode } = {}) => {
   }
 
   logger.info(`Game started in room ${roomCode}`);
-  restartTimer(io, existingRoom);
-  // Get room to access maxPlayers, cubesPerPlayer, and players
-  const room = roomManager.getRoom(roomCode);
-  
+  const room = existingRoom;
+  restartTimer(io, room);
+
   // Send individual gameStarted event to each player with their playerSlot
   // This ensures each client knows its own slot for session persistence
   room.players.forEach((player) => {
@@ -188,33 +192,28 @@ export const handleStartGame = (socket, io, { roomCode } = {}) => {
   });
 };
 
-export const handleSkipTurn = (socket, io, { roomCode } = {}) => {
+export const handleSkipTurn = (socket: GameSocket, io: GameServer, { roomCode }: Payload<'skipTurn'>) => {
   runGameAction(socket, io, roomCode, { type: 'skip' }, 'error');
 };
 
-export const handlePlace = (socket, io, { roomCode, row, col } = {}) => {
+export const handlePlace = (socket: GameSocket, io: GameServer, { roomCode, row, col }: Payload<'place'>) => {
   runGameAction(socket, io, roomCode, { type: 'place', row, col });
 };
 
-export const handleMove = (socket, io, { roomCode, from, to } = {}) => {
+export const handleMove = (socket: GameSocket, io: GameServer, { roomCode, from, to }: Payload<'move'>) => {
   runGameAction(socket, io, roomCode, { type: 'move', from, to });
 };
 
-export const handleDisconnect = (socket, io) => {
+export const handleDisconnect = (socket: GameSocket, io: GameServer) => {
   logger.info(`Disconnect handler triggered`);
   const result = roomManager.leaveRoom(socket.id);
+  if (!result) return;
 
-  if (result && !result.roomDeleted) {
-    logger.info(`Player disconnected from room ${result.room.code}`);
-    io.to(result.room.code).emit('playerLeft', {
-      players: result.room.players
-    });
-  } else if (result && result.roomDeleted) {
-    logger.info(`Room deleted after disconnect: ${result.room?.code}`);
-  }
+  logger.info(`Player disconnected from room ${result.room.code}`);
+  io.to(result.room.code).emit('playerLeft', { players: result.room.players });
 };
 
-export const handleReconnect = (socket, io, { roomCode, playerSlot }, callback) => {
+export const handleReconnect = (socket: GameSocket, io: GameServer, { roomCode, playerSlot }: Payload<'reconnect'>, callback?: Ack) => {
   logger.info(`Reconnect request: room ${roomCode}, slot ${playerSlot}`);
   const result = roomManager.reconnectPlayer(roomCode, socket.id, playerSlot);
 
@@ -261,7 +260,7 @@ export const handleReconnect = (socket, io, { roomCode, playerSlot }, callback) 
   }
 };
 
-export const handleSetReady = (socket, io, { roomCode } = {}) => {
+export const handleSetReady = (socket: GameSocket, io: GameServer, { roomCode }: Payload<'setReady'>) => {
   const room = roomManager.getRoom(roomCode);
   if (!room) {
     socket.emit('error', { message: 'Room not found' });
@@ -287,7 +286,7 @@ export const handleSetReady = (socket, io, { roomCode } = {}) => {
   io.to(roomCode).emit('playerReady', { playerSlot });
 };
 
-export const handleSetNotReady = (socket, io, { roomCode } = {}) => {
+export const handleSetNotReady = (socket: GameSocket, io: GameServer, { roomCode }: Payload<'setNotReady'>) => {
   const room = roomManager.getRoom(roomCode);
   if (!room) {
     socket.emit('error', { message: 'Room not found' });
@@ -313,7 +312,7 @@ export const handleSetNotReady = (socket, io, { roomCode } = {}) => {
   io.to(roomCode).emit('playerNotReady', { playerSlot });
 };
 
-export const handleSetTimerEnabled = (socket, io, { roomCode, enabled } = {}) => {
+export const handleSetTimerEnabled = (socket: GameSocket, io: GameServer, { roomCode, enabled }: Payload<'setTimerEnabled'>) => {
   const room = roomManager.getRoom(roomCode);
   if (!room) return;
 
@@ -323,7 +322,7 @@ export const handleSetTimerEnabled = (socket, io, { roomCode, enabled } = {}) =>
     return;
   }
 
-  room.timerEnabled = enabled === true;
+  room.timerEnabled = enabled;
   logger.info(`Host changed timer state to ${room.timerEnabled} in room ${roomCode}`);
   io.to(roomCode).emit('timerStateChanged', { enabled: room.timerEnabled });
 
@@ -334,7 +333,7 @@ export const handleSetTimerEnabled = (socket, io, { roomCode, enabled } = {}) =>
 };
 
 // Called when a disconnected player's grace period runs out and they are removed.
-export const handlePlayerRemoved = (io, { roomCode, playerSlot, roomDeleted }) => {
+export const handlePlayerRemoved = (io: GameServer, { roomCode, playerSlot, roomDeleted }: PlayerRemovedEvent) => {
   if (roomDeleted) {
     clearTurnTimer(roomCode);
     return;
@@ -361,7 +360,7 @@ export const handlePlayerRemoved = (io, { roomCode, playerSlot, roomDeleted }) =
 };
 
 // Live cursor: relay to the other players in the room
-export const handleCursorMove = (socket, { roomCode, row, col }) => {
+export const handleCursorMove = (socket: GameSocket, { roomCode, row, col }: Payload<'cursorMove'>) => {
   const room = roomManager.getRoom(roomCode);
   if (!room) return;
   const playerSlot = getSocketSlot(room, socket);
@@ -371,7 +370,7 @@ export const handleCursorMove = (socket, { roomCode, row, col }) => {
 };
 
 // Emote reaction: broadcast to everyone in the room
-export const handleSendEmote = (socket, io, { roomCode, emote }) => {
+export const handleSendEmote = (socket: GameSocket, io: GameServer, { roomCode, emote }: Payload<'sendEmote'>) => {
   const room = roomManager.getRoom(roomCode);
   if (!room) return;
   const playerSlot = getSocketSlot(room, socket);

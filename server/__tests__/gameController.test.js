@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import roomManager from '../src/services/roomManager.js';
+import roomManager from '../src/services/roomManager.ts';
 import {
   handleStartGame,
   handlePlace,
@@ -8,7 +8,7 @@ import {
   handleSkipTurn,
   handleSetReady,
   handleSetNotReady
-} from '../src/controllers/gameController.js';
+} from '../src/controllers/gameController.ts';
 import { isValidPosition, isValidCubeKey } from '../../shared/rules/index.ts';
 
 // Minimal stand-ins for a Socket.IO socket and server that record what was emitted.
@@ -33,16 +33,7 @@ const makeIo = () => {
   };
 };
 
-const resetState = () => {
-  for (const timeout of roomManager.roomDeletionTimers.values()) clearTimeout(timeout);
-  for (const room of roomManager.disconnectedPlayers.values()) {
-    for (const entry of Object.values(room)) clearTimeout(entry.timeout);
-  }
-  roomManager.rooms.clear();
-  roomManager.playerRooms.clear();
-  roomManager.disconnectedPlayers.clear();
-  roomManager.roomDeletionTimers.clear();
-};
+const resetState = () => roomManager.reset();
 
 // Two-player room, game started by the host. Returns sockets and room code.
 const startTwoPlayerGame = ({ cubesPerPlayer = 14, winCondition = 4 } = {}) => {
@@ -223,10 +214,5 @@ test('ready state uses the sender slot, not the slot in the message', () => {
   assert.equal(players[0].ready, false);
 });
 
-test('handlers tolerate a missing payload', () => {
-  const socket = makeSocket('nobody');
-  handlePlace(socket, makeIo(), undefined);
-  handleStartGame(socket, makeIo(), undefined);
-  handleSetReady(socket, makeIo(), undefined);
-  assert.equal(socket.emitted.length, 3);
-});
+// A missing or malformed payload never reaches a handler: registerHandlers
+// rejects it first (see protocol.test.js and the socket integration tests).

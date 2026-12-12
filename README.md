@@ -29,7 +29,8 @@ Cube Connect is a turn-based strategy game where players place and move cubes on
 ```
 cube-connect/
 ├── client/                   # React + Vite frontend
-├── server/                   # Node.js + Express + Socket.IO backend
+├── server/                   # Node.js + Express + Socket.IO backend (TypeScript)
+├── shared/                   # Game rules and limits used by both client and server
 ├── Dockerfile                # Multi-stage Docker build
 ├── docker-compose.yml
 ├── .env.example              # Sample environment variables
@@ -40,7 +41,7 @@ cube-connect/
 
 ### Prerequisites
 
-- Node.js 20+ (Docker image uses Node 24)
+- Node.js 22.18+ (the server and shared rules are TypeScript, run directly by Node with no build step; the Docker image uses Node 24)
 - npm
 
 ### Local Setup
@@ -134,8 +135,11 @@ docker ps | grep cube-connect  # Look for "(healthy)" status
 ## Architecture
 
 ### Server
+- **Language**: TypeScript, run directly by Node (type stripping), checked with `npm run typecheck`
 - **Framework**: Express.js
-- **Real-time**: Socket.IO for multiplayer events
+- **Real-time**: Socket.IO, with typed events in both directions (`server/src/types.ts`)
+- **Protocol**: every client message is validated with Zod (`server/src/protocol/events.ts`) and rate limited
+- **Rooms**: kept behind a `RoomStore` interface (in memory today); all timers go through one scheduler
 - **Logging**: Winston (stdout for Docker)
 - **Static Files**: Serves React SPA from `client/dist`
 

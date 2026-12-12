@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Game rules shared by the Cube Connect server and client. Pure functions, no dependencies.",
   "type": "module",
-  "main": "rules/index.js",
+  "main": "rules/index.ts",
   "scripts": {
     "test": "node --test"
   }
