@@ -5,8 +5,19 @@ import {
   parseCubeKey,
   touchesAnyCube,
   canMoveCube,
-  checkWin
+  checkWin,
+  isValidPosition,
+  isValidCubeKey
 } from '../utils/gameLogic.js';
+
+// Board values are player ids, and player 1 has id 0, so never use a truthy check.
+const isOccupied = (board, key) => board[key] !== undefined;
+
+// The slot of the player behind this socket, or -1. Never trust a slot sent by the client.
+const getSocketSlot = (room, socket) => {
+  const player = room.players.find(p => p?.socketId === socket.id);
+  return player ? player.slot : -1;
+};
 
 export const handleResetGame = (socket, io, { roomCode }) => {
   const room = roomManager.getRoom(roomCode);
@@ -120,8 +131,19 @@ export const handleLeaveRoom = (socket, io) => {
   }
 };
 
-export const handleStartGame = (socket, io, { roomCode }) => {
+export const handleStartGame = (socket, io, { roomCode } = {}) => {
   logger.info(`Start game request in room ${roomCode}`);
+  const existingRoom = roomManager.getRoom(roomCode);
+  if (!existingRoom) {
+    socket.emit('error', { message: 'Room not found' });
+    return;
+  }
+  if (getSocketSlot(existingRoom, socket) !== 0) {
+    logger.warn(`Non-host attempted to start game in ${roomCode}`);
+    socket.emit('error', { message: 'Only the host can start the game' });
+    return;
+  }
+
   const result = roomManager.startGame(roomCode);
 
   if (!result.success) {
@@ -166,6 +188,11 @@ export const handleSkipTurn = (socket, io, { roomCode }) => {
     return;
   }
 
+  if (gameState.winner) {
+    socket.emit('error', { message: 'Game is over' });
+    return;
+  }
+
   // Only the current player can skip their turn
   if (player.slot !== gameState.currentPlayer) {
     logger.debug(`Invalid skip: not player's turn in ${roomCode}`);
@@ -183,7 +210,7 @@ export const handleSkipTurn = (socket, io, { roomCode }) => {
   io.to(roomCode).emit('gameStateUpdate', { gameState });
 };
 
-export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube }) => {
+export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube } = {}) => {
   const room = roomManager.getRoom(roomCode);
 
   if (!room || !room.started) {
@@ -201,10 +228,27 @@ export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube })
     return;
   }
 
+  if (gameState.winner) {
+    socket.emit('invalidMove', { message: 'Game is over' });
+    return;
+  }
+
   // Validate it's the player's turn
   if (player.slot !== gameState.currentPlayer) {
     logger.debug(`Invalid move: wrong turn in ${roomCode}`);
     socket.emit('invalidMove', { message: "Not your turn" });
+    return;
+  }
+
+  if (!isValidPosition(row, col)) {
+    logger.warn(`Invalid move: position [${row}, ${col}] outside the board in ${roomCode}`);
+    socket.emit('invalidMove', { message: 'That square is not on the board' });
+    return;
+  }
+
+  if (selectedCube !== undefined && selectedCube !== null && !isValidCubeKey(selectedCube)) {
+    logger.warn(`Invalid move: bad selectedCube ${JSON.stringify(selectedCube)} in ${roomCode}`);
+    socket.emit('invalidMove', { message: 'Selected cube is no longer valid' });
     return;
   }
 
@@ -266,7 +310,7 @@ export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube })
 };
 
 const handlePlacementMove = (gameState, row, col, key, playerId, socket) => {
-  if (gameState.board[key]) {
+  if (isOccupied(gameState.board, key)) {
     socket.emit('invalidMove', { message: 'Square already occupied' });
     return { valid: false };
   }
@@ -310,7 +354,7 @@ const handleMovementMove = (gameState, key, playerId, selectedCube, socket) => {
       return { valid: false };
     }
 
-    if (gameState.board[key]) {
+    if (isOccupied(gameState.board, key)) {
       socket.emit('invalidMove', { message: 'Cannot move to occupied square' });
       return { valid: false };
     }
@@ -376,7 +420,7 @@ const handleMovementMove = (gameState, key, playerId, selectedCube, socket) => {
           selectedCube: key
         }
       };
-    } else if (gameState.board[key]) {
+    } else if (isOccupied(gameState.board, key)) {
       socket.emit('invalidMove', { message: "That's not your cube!" });
       return { valid: false };
     } else {
@@ -445,7 +489,18 @@ export const handleReconnect = (socket, io, { roomCode, playerSlot }, callback) 
   }
 };
 
-export const handleSetReady = (socket, io, { roomCode, playerSlot }) => {
+export const handleSetReady = (socket, io, { roomCode } = {}) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) {
+    socket.emit('error', { message: 'Room not found' });
+    return;
+  }
+  // Use the sender's own slot, so players can only change their own ready state
+  const playerSlot = getSocketSlot(room, socket);
+  if (playerSlot === -1) {
+    socket.emit('error', { message: 'You are not in this room' });
+    return;
+  }
   logger.debug(`Set ready request: room ${roomCode}, slot ${playerSlot}`);
   const result = roomManager.setPlayerReady(roomCode, playerSlot);
 
@@ -460,7 +515,18 @@ export const handleSetReady = (socket, io, { roomCode, playerSlot }) => {
   io.to(roomCode).emit('playerReady', { playerSlot });
 };
 
-export const handleSetNotReady = (socket, io, { roomCode, playerSlot }) => {
+export const handleSetNotReady = (socket, io, { roomCode } = {}) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) {
+    socket.emit('error', { message: 'Room not found' });
+    return;
+  }
+  // Use the sender's own slot, so players can only change their own ready state
+  const playerSlot = getSocketSlot(room, socket);
+  if (playerSlot === -1) {
+    socket.emit('error', { message: 'You are not in this room' });
+    return;
+  }
   logger.debug(`Set not ready request: room ${roomCode}, slot ${playerSlot}`);
   const result = roomManager.setPlayerNotReady(roomCode, playerSlot);
 

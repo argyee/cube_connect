@@ -2,7 +2,25 @@
  * Server-side game logic utilities
  */
 
-const GRID_SIZE = 20;
+export const GRID_SIZE = 20;
+
+/**
+ * True when row/col are integers inside the board.
+ */
+export const isValidPosition = (row, col) =>
+  Number.isInteger(row) &&
+  Number.isInteger(col) &&
+  row >= 0 && row < GRID_SIZE &&
+  col >= 0 && col < GRID_SIZE;
+
+/**
+ * True when key is a "row,col" string for a square inside the board.
+ */
+export const isValidCubeKey = (key) => {
+  if (typeof key !== 'string' || !/^\d+,\d+$/.test(key)) return false;
+  const [row, col] = key.split(',').map(Number);
+  return isValidPosition(row, col);
+};
 
 export const getCubeKey = (row, col) => `${row},${col}`;
 
