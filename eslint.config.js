@@ -38,6 +38,15 @@ export default [
     }
   },
   {
+    // Shared rules run in both Node and the browser, so only universal globals
+    files: ['shared/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: globals['shared-node-browser']
+    }
+  },
+  {
     files: ['client/*.config.js'],
     languageOptions: {
       sourceType: 'module',
