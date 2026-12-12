@@ -19,9 +19,9 @@ test('reindexes player slots after pre-start leave', () => {
   const room = roomManager.createRoom(4, 3, 14);
   const rcode = room.code;
 
-  const r1 = roomManager.joinRoom(rcode, 's1', 'A');
-  const r2 = roomManager.joinRoom(rcode, 's2', 'B');
-  const r3 = roomManager.joinRoom(rcode, 's3', 'C');
+  roomManager.joinRoom(rcode, 's1', 'A');
+  roomManager.joinRoom(rcode, 's2', 'B');
+  roomManager.joinRoom(rcode, 's3', 'C');
 
   assert.strictEqual(room.players.length, 3);
   // s2 leaves before game start

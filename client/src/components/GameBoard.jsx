@@ -39,7 +39,6 @@ const GameBoard = ({
   const gap = `${0.125 * zoom}rem`;
   // Corner radii from global CSS vars
   const boardRadius = 'var(--cc-radius-board)';
-  const cellRadius = 'var(--cc-radius-cell)';
 
   const handleZoomIn = () => {
     setZoom(prev => Math.min(prev + 0.25, 2));
@@ -162,7 +161,6 @@ const BoardCell = ({
   selectedCube,
   disconnectedCubes,
   onCellClick,
-  onDrop,
   onCubeHover,
   onCubeLeave,
   players,

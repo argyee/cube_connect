@@ -53,7 +53,7 @@ const Game = () => {
   } = useGame();
 
   const [disconnectedCubes, setDisconnectedCubes] = useState([]);
-  const [hoveredCube, setHoveredCube] = useState(null);
+  const [, setHoveredCube] = useState(null);
   const [moveHistory, setMoveHistory] = useState([]);
   const [wasConnected, setWasConnected] = useState(isConnected);
   const [gameStartTime, setGameStartTime] = useState(null);
@@ -108,7 +108,7 @@ const Game = () => {
       setDraggingCubeKey(active.id);
     } else if (!active && draggingCubeKey) {
       // Drag ended; if no board move happened, restore visibility
-      if (board[draggingCubeKey]) {
+      if (board[draggingCubeKey] !== undefined) {
         setDraggingCubeKey(null);
       }
     }
@@ -116,7 +116,7 @@ const Game = () => {
 
   // Clear dragging state once board no longer has the cube (move completed)
   useEffect(() => {
-    if (draggingCubeKey && !board[draggingCubeKey]) {
+    if (draggingCubeKey && board[draggingCubeKey] === undefined) {
       setDraggingCubeKey(null);
     }
   }, [board, draggingCubeKey]);

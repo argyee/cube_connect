@@ -92,7 +92,7 @@ export const generateRandomBoard = (winCondition, players = [], cubesPerPlayerOv
         adjacent.forEach(pos => {
           if (isValidPosition(pos.row, pos.col, GRID_SIZE)) {
             const key = getCubeKey(pos.row, pos.col);
-            if (!newBoard[key] && !candidates.includes(key)) {
+            if (newBoard[key] === undefined && !candidates.includes(key)) {
               candidates.push(key);
             }
           }

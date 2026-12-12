@@ -137,7 +137,7 @@ export const handleJoinRoom = (socket, io, { roomCode, playerName }, callback) =
   if (callback) callback(null, { playerSlot: result.playerSlot });
 };
 
-export const handleLeaveRoom = (socket, io) => {
+export const handleLeaveRoom = (socket) => {
   logger.info(`Leave room request`);
   const result = roomManager.leaveRoom(socket.id);
 

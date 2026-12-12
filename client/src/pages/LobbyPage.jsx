@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useGame } from '../context/useGame';
 import Lobby from '../components/Lobby';
-import { loadRoomSession, saveRoomSession, clearRoomSession } from '../utils/sessionStorage';
+import { loadRoomSession, clearRoomSession } from '../utils/sessionStorage';
 import logger from '../utils/logger';
 
 const LobbyPage = () => {
@@ -16,7 +16,6 @@ const LobbyPage = () => {
     joinRoom,
     connectSocket,
     connectionError,
-    leaveRoom,
     socket
   } = useGame();
   const [isRejoining, setIsRejoining] = useState(false);

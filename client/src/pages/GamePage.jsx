@@ -1,13 +1,12 @@
 import React, { useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/useGame';
 import Game from '../components/Game';
 import { loadGameState, loadRoomSession } from '../utils/sessionStorage';
 
 const GamePage = () => {
   const navigate = useNavigate();
-  const { code } = useParams();
-  const { gameStarted, isOnlineMode, setGameStarted } = useGame();
+  const { gameStarted, isOnlineMode } = useGame();
 
   useEffect(() => {
     // If game is not started and user accessed this page directly,

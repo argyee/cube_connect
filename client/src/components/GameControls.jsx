@@ -12,7 +12,6 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
     showPlayerCursors,
     setShowPlayerCursors,
     playerSlot,
-    roomPlayers,
   } = useGame();
 
   const [showSettings, setShowSettings] = useState(false);
