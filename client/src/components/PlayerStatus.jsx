@@ -47,7 +47,7 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
                 )}
               </div>
               <div className={isCurrentPlayer ? 'text-white text-xs' : 'text-slate-500 text-xs'}>
-                {player.cubesLeft > 0 ? `${player.cubesLeft} cubes` : 'Moving'}
+                {player.out ? 'Left the game' : player.cubesLeft > 0 ? `${player.cubesLeft} cubes` : 'Moving'}
               </div>
             </div>
           </div>

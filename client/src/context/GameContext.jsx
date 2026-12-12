@@ -70,6 +70,9 @@ export const GameProvider = ({ children }) => {
   const [showConnectivityHints, setShowConnectivityHints] = useState(true);
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
   const [turnTimerSeconds, setTurnTimerSeconds] = useState(60);
+  // Online games: the server owns the turn clock. turnEndsAt is the deadline on
+  // this device's clock (server deadline corrected for clock difference), or null.
+  const [turnEndsAt, setTurnEndsAt] = useState(null);
   const [showPlayerCursors, setShowPlayerCursors] = useState(true);
 
   // Multiplayer features
@@ -242,7 +245,15 @@ export const GameProvider = ({ children }) => {
       setPlayerReadyStatus(prev => ({ ...prev, [playerSlot]: false }));
     });
 
-    newSocket.on('gameStarted', ({ gameState, roomCode: eventRoomCode, playerSlot: eventPlayerSlot, maxPlayers: eventMaxPlayers, cubesPerPlayer: eventCubesPerPlayer }) => {
+    // Convert a server-clock deadline to this device's clock
+    const syncTurnDeadline = (gameState, serverTime) => {
+      const offset = typeof serverTime === 'number' ? serverTime - Date.now() : 0;
+      setTurnEndsAt(typeof gameState?.turnEndsAt === 'number' ? gameState.turnEndsAt - offset : null);
+    };
+
+    newSocket.on('gameStarted', ({ gameState, roomCode: eventRoomCode, playerSlot: eventPlayerSlot, maxPlayers: eventMaxPlayers, cubesPerPlayer: eventCubesPerPlayer, timerEnabled, serverTime }) => {
+      if (typeof timerEnabled === 'boolean') setTurnTimerEnabled(timerEnabled);
+      syncTurnDeadline(gameState, serverTime);
       logger.info('GameContext', 'Game started event received', {
         eventRoomCode,
         eventPlayerSlot,
@@ -298,7 +309,8 @@ export const GameProvider = ({ children }) => {
       });
     });
 
-    newSocket.on('gameStateUpdate', ({ gameState }) => {
+    newSocket.on('gameStateUpdate', ({ gameState, serverTime }) => {
+      syncTurnDeadline(gameState, serverTime);
       // Check if turn is changing by comparing board state - if it's different, a move was made
       const boardChanged = JSON.stringify(gameState.board) !== JSON.stringify(board);
       
@@ -837,6 +849,7 @@ export const GameProvider = ({ children }) => {
     setTurnTimerEnabled,
     turnTimerSeconds,
     setTurnTimerSeconds,
+    turnEndsAt,
     showPlayerCursors,
     setShowPlayerCursors,
 

@@ -19,7 +19,9 @@ import {
   handleDisconnect,
   handleReconnect,
   handleSetReady,
-  handleSetNotReady
+  handleSetNotReady,
+  handleSetTimerEnabled,
+  handlePlayerRemoved
 } from './controllers/gameController.js';
 
 const app = express();
@@ -92,6 +94,9 @@ const io = new Server(httpServer, {
   }
 });
 
+// Players whose reconnect grace period ran out: skip them in the turn order
+roomManager.on('playerRemoved', (event) => handlePlayerRemoved(io, event));
+
 // Socket.IO event handlers
 io.on('connection', (socket) => {
   logger.info(`Player connected: ${socket.id}`);
@@ -133,22 +138,8 @@ io.on('connection', (socket) => {
   });
 
   // Timer state change (host only)
-  socket.on('setTimerEnabled', ({ roomCode, enabled }) => {
-    if (!roomCode) return;
-
-    const room = roomManager.getRoom(roomCode);
-    if (!room) return;
-
-    const playerSlot = room.players.findIndex(p => p?.socketId === socket.id);
-    if (playerSlot !== 0) {
-      logger.warn(`Non-host player ${playerSlot} attempted to change timer state in ${roomCode}`);
-      return;
-    }
-
-    logger.info(`Host changed timer state to ${enabled} in room ${roomCode}`);
-
-    // Broadcast timer state change to all players in the room
-    io.to(roomCode).emit('timerStateChanged', { enabled });
+  socket.on('setTimerEnabled', (data) => {
+    handleSetTimerEnabled(socket, io, data);
   });
 
   // Cursor tracking

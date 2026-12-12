@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import logger from '../utils/logger.js';
 import { customAlphabet } from 'nanoid';
 import { hexadecimalUppercase } from 'nanoid-dictionary';
@@ -29,8 +30,9 @@ function generatePlayers(playerCount, playerNames, cubesPerPlayer) {
   return players;
 }
 
-class RoomManager {
+class RoomManager extends EventEmitter {
   constructor() {
+    super();
     this.rooms = new Map();
     this.playerRooms = new Map(); // socketId -> roomCode
     this.disconnectedPlayers = new Map(); // { roomCode: { slot: { socketId, disconnectTime, timeout } } }
@@ -56,6 +58,7 @@ class RoomManager {
       players: [],
       gameState: null,
       started: false,
+      timerEnabled: false,
       createdAt: Date.now()
     };
     this.rooms.set(roomCode, room);
@@ -203,6 +206,13 @@ class RoomManager {
     // Remove the player from the room
     room.players = room.players.filter(p => p.slot !== playerSlot);
 
+    // In a started game, keep the player's entry (board values are player ids)
+    // but mark them out so the turn order skips them.
+    const gamePlayer = room.gameState?.players?.[playerSlot];
+    if (room.started && gamePlayer) {
+      gamePlayer.out = true;
+    }
+
     logger.info(`Removed disconnected player ${playerSlot} from room ${roomCode}`);
     // Clean up disconnect tracking
     const roomDisconnects = this.disconnectedPlayers.get(roomCode);
@@ -216,11 +226,14 @@ class RoomManager {
     }
 
     // Delete room if all players have disconnected
-    if (room.players.length === 0) {
+    const roomDeleted = room.players.length === 0;
+    if (roomDeleted) {
       this.rooms.delete(roomCode);
       this.disconnectedPlayers.delete(roomCode);
       logger.info(`Deleted room ${roomCode} after removing last player`);
     }
+
+    this.emit('playerRemoved', { roomCode, playerSlot, roomDeleted });
   }
 
   // Allow a disconnected player to reconnect with same slot
@@ -301,7 +314,8 @@ class RoomManager {
       winner: null,
       winningLine: [],
       selectedCube: null,
-      winCondition: room.winCondition
+      winCondition: room.winCondition,
+      turnEndsAt: null
     };
 
     room.started = true;

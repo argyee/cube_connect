@@ -37,7 +37,6 @@ const Game = () => {
     resetGame,
     isOnlineMode,
     makeMove,
-    skipTurn,
     playerSlot,
     leaveRoom,
     showConnectivityHints,
@@ -46,6 +45,7 @@ const Game = () => {
     showPlayerCursors,
     turnTimerEnabled,
     turnTimerSeconds,
+    turnEndsAt,
     sendEmote,
     playerEmotes,
     playerActivity,
@@ -497,21 +497,12 @@ const Game = () => {
     setShowLeaveGameDialog(false);
   };
 
+  // Local games only: online, the server skips the turn when its timer runs out
   const handleTurnTimeout = () => {
-    // Only apply timeout if it's your turn (in online mode, only the active player's timeout counts)
-    if (isOnlineMode && !isYourTurn) return;
-
-    // Skip turn when timer runs out
     showToast(`${players[currentPlayer].name}'s turn timed out!`, 'warning');
     setSelectedCube(null);
     setDisconnectedCubes([]);
-    
-    if (isOnlineMode) {
-      skipTurn();
-    } else {
-      // In local mode, just advance the turn
-      setCurrentPlayer((currentPlayer + 1) % players.length);
-    }
+    setCurrentPlayer((currentPlayer + 1) % players.length);
   };
 
   // Get the dragged cube data for DragOverlay
@@ -559,11 +550,12 @@ const Game = () => {
                 playerActivity={playerActivity}
               />
 
-              {turnTimerEnabled && !winner && (
+              {turnTimerEnabled && !winner && (!isOnlineMode || turnEndsAt !== null) && (
                 <TurnTimer
                   isActive={true}
                   timerSeconds={turnTimerSeconds}
-                  onTimeout={handleTurnTimeout}
+                  endsAt={isOnlineMode ? turnEndsAt : undefined}
+                  onTimeout={isOnlineMode ? undefined : handleTurnTimeout}
                   currentPlayer={currentPlayer}
                   players={players}
                 />
