@@ -16,7 +16,8 @@ const LobbyPage = () => {
     joinRoom,
     connectSocket,
     connectionError,
-    socket
+    socket,
+    isRestoringSession
   } = useGame();
   const [isRejoining, setIsRejoining] = useState(false);
   const [hasAttemptedRejoin, setHasAttemptedRejoin] = useState(false);
@@ -34,6 +35,9 @@ const LobbyPage = () => {
   }, []);
 
   useEffect(() => {
+    // A game in progress is being restored after a refresh: let that finish
+    if (isRestoringSession) return;
+
     if (isInRoom && roomCode === code) {
       logger.debug('LobbyPage', 'Already in matching room', { roomCode, code });
       setRejoinError(null);
@@ -111,7 +115,7 @@ const LobbyPage = () => {
     };
 
     attemptRejoin();
-  }, [code, isInRoom, roomCode, joinRoom, connectSocket, navigate, hasAttemptedRejoin, isMounted]);
+  }, [code, isInRoom, roomCode, joinRoom, connectSocket, navigate, hasAttemptedRejoin, isMounted, socket, isRestoringSession]);
 
   useEffect(() => {
     if (gameStarted && isOnlineMode) {
