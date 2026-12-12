@@ -1,5 +1,5 @@
 # Stage 1: Build client
-FROM node:18-alpine AS client-builder
+FROM node:24-alpine AS client-builder
 WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm ci
@@ -7,12 +7,12 @@ COPY client/ ./
 RUN npm run build
 
 # Stage 2: Build and run server with client
-FROM node:18-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Copy server files
 COPY server/package*.json ./
-RUN npm ci --production
+RUN npm ci --omit=dev
 
 # Copy server source
 COPY server/src ./src
