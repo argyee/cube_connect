@@ -7,17 +7,20 @@ COPY client/ ./
 RUN npm run build
 
 # Stage 2: Build and run server with client
+# Layout mirrors the repo (/app/server, /app/shared) so the server's relative
+# imports of the shared rules resolve the same way as in development.
 FROM node:24-alpine
-WORKDIR /app
+WORKDIR /app/server
 
 # Copy server files
 COPY server/package*.json ./
 RUN npm ci --omit=dev
 
-# Copy server source
+# Copy server source and the shared rules it imports
 COPY server/src ./src
+COPY shared /app/shared
 
-# Copy built client dist from Stage 1
+# Copy built client dist from Stage 1 (served from /app/server/client/dist)
 COPY --from=client-builder /app/client/dist ./client/dist
 
 # Expose port

@@ -14,7 +14,8 @@ import {
   handleJoinRoom,
   handleLeaveRoom,
   handleStartGame,
-  handleMakeMove,
+  handlePlace,
+  handleMove,
   handleSkipTurn,
   handleDisconnect,
   handleReconnect,
@@ -129,8 +130,13 @@ io.on('connection', (socket) => {
     handleSetNotReady(socket, io, data);
   });
 
-  socket.on('makeMove', (data) => {
-    handleMakeMove(socket, io, data);
+  // Game actions. The server checks every one against the shared rules.
+  socket.on('place', (data) => {
+    handlePlace(socket, io, data);
+  });
+
+  socket.on('move', (data) => {
+    handleMove(socket, io, data);
   });
 
   socket.on('skipTurn', (data) => {

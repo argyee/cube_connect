@@ -36,7 +36,8 @@ const Game = () => {
     debugMode,
     resetGame,
     isOnlineMode,
-    makeMove,
+    placeCube,
+    moveCube,
     playerSlot,
     leaveRoom,
     showConnectivityHints,
@@ -171,7 +172,7 @@ const Game = () => {
 
     // Online mode: send intent to server, which validates and broadcasts
     if (isOnlineMode) {
-      makeMove(toRow, toCol, draggedCubeKey);
+      moveCube(draggedCubeKey, toRow, toCol);
       setSelectedCube(null);
       setDisconnectedCubes([]);
       return;
@@ -216,19 +217,27 @@ const Game = () => {
     }
   };
 
-  // Online mode: just send intent to server
+  // Online mode: selecting a cube is local; placing and moving go to the server
   const handleOnlineClick = (row, col, key, playerId) => {
     if (isMovementPhase()) {
-      if (selectedCube) {
-        // Moving a selected cube to new position
-        makeMove(row, col, selectedCube);
+      if (board[key] === playerId) {
+        // Clicking your own cube selects it (or deselects it). Check the lift
+        // locally so the player hears about a stuck cube straight away.
+        if (selectedCube === key) {
+          setSelectedCube(null);
+          setDisconnectedCubes([]);
+        } else if (!canMoveCube(key, playerId, board)) {
+          if (showConnectivityHints) {
+            setDisconnectedCubes(getDisconnectedCubes(key, playerId, board));
+          }
+          showToast('Cannot move this cube - would break connectivity!', 'error');
+        } else {
+          setSelectedCube(key);
+          setDisconnectedCubes([]);
+        }
+      } else if (selectedCube) {
+        moveCube(selectedCube, row, col);
         setSelectedCube(null);
-        setDisconnectedCubes([]);
-      } else if (board[key] === playerId) {
-        // Selecting a cube to move - send to server, server will validate connectivity
-        makeMove(row, col);
-        // Optimistically show selection (server will confirm/reject)
-        setSelectedCube(key);
         setDisconnectedCubes([]);
       } else if (board[key] !== undefined) {
         showToast("That's not your cube!", 'warning');
@@ -241,7 +250,7 @@ const Game = () => {
         showToast('Square already occupied', 'error');
         return;
       }
-      makeMove(row, col);
+      placeCube(row, col);
     }
   };
 
