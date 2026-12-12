@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, applyAction, removePlayer, getNextActivePlayer, getConnectedComponents } from '../index.js';
+import { createGame, applyAction, removePlayer, getNextActivePlayer, getConnectedComponents } from '../index.ts';
 
 const newGame = (count = 2, { cubesPerPlayer = 14, winCondition = 4 } = {}) =>
   createGame({

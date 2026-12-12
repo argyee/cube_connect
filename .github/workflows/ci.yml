@@ -23,7 +23,11 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      # The server's TypeScript files need its dependencies' types (zod, @types/node)
+      - run: npm ci
+        working-directory: server
       - run: npm run lint
+      - run: npm run typecheck
 
   server-tests:
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import tseslint from 'typescript-eslint';
 
 // Board values are player ids and player 1 is 0, so `if (board[key])` treats
 // player 1's squares as empty. Require an explicit `!== undefined` instead.
@@ -39,12 +40,26 @@ export default [
   },
   {
     // Shared rules run in both Node and the browser, so only universal globals
-    files: ['shared/**/*.js'],
+    files: ['shared/**/*.{js,ts}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: globals['shared-node-browser']
     }
+  },
+  // TypeScript (shared rules and protocol, server protocol). Type checking itself
+  // is done by `npm run typecheck`; this adds the TypeScript-aware lint rules.
+  ...tseslint.configs.recommended.map(config => ({ ...config, files: ['**/*.ts'] })),
+  {
+    files: ['**/*.ts'],
+    rules: {
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]
+    }
+  },
+  {
+    files: ['server/**/*.ts'],
+    languageOptions: { globals: globals.node }
   },
   {
     files: ['client/*.config.js'],

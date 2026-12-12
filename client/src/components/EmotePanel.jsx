@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Smile } from 'lucide-react';
 
-const EMOTES = ['👍', '👎', '😊', '😢', '🤔', '🎉', '😮', '👏'];
+import { EMOTES } from '@shared/protocol/limits';
 
 const EmotePanel = ({ onSendEmote, playerEmotes, players }) => {
   const [showPanel, setShowPanel] = useState(false);

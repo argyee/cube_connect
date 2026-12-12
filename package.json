@@ -19,7 +19,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test:shared": "npm test --prefix shared",
-    "test": "npm run test:shared && npm run test:server"
+    "test": "npm run test:shared && npm run test:server",
+    "typecheck": "tsc -p shared && tsc -p server"
   },
   "keywords": [
     "game",
@@ -35,7 +36,9 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0"
   },
   "type": "module"
 }

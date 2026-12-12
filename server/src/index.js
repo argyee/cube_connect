@@ -22,8 +22,11 @@ import {
   handleSetReady,
   handleSetNotReady,
   handleSetTimerEnabled,
-  handlePlayerRemoved
+  handlePlayerRemoved,
+  handleCursorMove,
+  handleSendEmote
 } from './controllers/gameController.js';
+import { registerHandlers } from './protocol/registerHandlers.ts';
 
 const app = express();
 const httpServer = createServer(app);
@@ -98,97 +101,31 @@ const io = new Server(httpServer, {
 // Players whose reconnect grace period ran out: skip them in the turn order
 roomManager.on('playerRemoved', (event) => handlePlayerRemoved(io, event));
 
-// Socket.IO event handlers
+// Socket.IO event handlers. Every message is validated against its schema
+// (server/src/protocol/events.ts) and rate limited before a handler runs.
 io.on('connection', (socket) => {
   logger.info(`Player connected: ${socket.id}`);
 
-  socket.on('createRoom', (data) => {
-    handleCreateRoom(socket, data);
-  });
+  registerHandlers(socket, {
+    // Rooms
+    createRoom: { category: 'room', handler: (data) => handleCreateRoom(socket, data) },
+    joinRoom: { category: 'room', handler: (data, callback) => handleJoinRoom(socket, io, data, callback) },
+    leaveRoom: { category: 'room', handler: () => handleLeaveRoom(socket) },
+    reconnect: { category: 'room', handler: (data, callback) => handleReconnect(socket, io, data, callback) },
+    startGame: { category: 'room', handler: (data) => handleStartGame(socket, io, data) },
+    setReady: { category: 'room', handler: (data) => handleSetReady(socket, io, data) },
+    setNotReady: { category: 'room', handler: (data) => handleSetNotReady(socket, io, data) },
+    setTimerEnabled: { category: 'room', handler: (data) => handleSetTimerEnabled(socket, io, data) },
 
-  socket.on('joinRoom', (data, callback) => {
-    handleJoinRoom(socket, io, data, callback);
-  });
+    // Game actions. The server checks every one against the shared rules.
+    place: { category: 'game', rejectWith: 'invalidMove', handler: (data) => handlePlace(socket, io, data) },
+    move: { category: 'game', rejectWith: 'invalidMove', handler: (data) => handleMove(socket, io, data) },
+    skipTurn: { category: 'game', handler: (data) => handleSkipTurn(socket, io, data) },
 
-  socket.on('leaveRoom', () => {
-    handleLeaveRoom(socket);
-  });
-
-  socket.on('reconnect', (data, callback) => {
-    handleReconnect(socket, io, data, callback);
-  });
-
-  socket.on('startGame', (data) => {
-    handleStartGame(socket, io, data);
-  });
-
-  socket.on('setReady', (data) => {
-    handleSetReady(socket, io, data);
-  });
-
-  socket.on('setNotReady', (data) => {
-    handleSetNotReady(socket, io, data);
-  });
-
-  // Game actions. The server checks every one against the shared rules.
-  socket.on('place', (data) => {
-    handlePlace(socket, io, data);
-  });
-
-  socket.on('move', (data) => {
-    handleMove(socket, io, data);
-  });
-
-  socket.on('skipTurn', (data) => {
-    handleSkipTurn(socket, io, data);
-  });
-
-  // Timer state change (host only)
-  socket.on('setTimerEnabled', (data) => {
-    handleSetTimerEnabled(socket, io, data);
-  });
-
-  // Cursor tracking
-  socket.on('cursorMove', ({ roomCode, row, col }) => {
-    if (!roomCode || row === undefined || col === undefined) return;
-
-    const room = roomManager.getRoom(roomCode);
-    if (!room) return;
-
-    const playerSlot = room.players.findIndex(p => p?.socketId === socket.id);
-    if (playerSlot === -1) return;
-
-    logger.debug(`Cursor move: player ${playerSlot} at [${row}, ${col}] in room ${roomCode}`);
-
-    // Broadcast cursor position to other players in the room
-    socket.to(roomCode).emit('playerCursorMove', {
-      playerId: playerSlot,
-      row,
-      col
-    });
-  });
-
-  // Emote reactions
-  socket.on('sendEmote', ({ roomCode, emote }) => {
-    if (!roomCode || !emote) return;
-
-    const room = roomManager.getRoom(roomCode);
-    if (!room) return;
-
-    const playerSlot = room.players.findIndex(p => p?.socketId === socket.id);
-    if (playerSlot === -1) return;
-
-    const playerName = room.players[playerSlot]?.name;
-    logger.debug(`Emote sent: player ${playerSlot} (${playerName}) sent ${emote} in room ${roomCode}`);
-
-    // Broadcast emote to all players in the room
-    io.to(roomCode).emit('playerEmote', {
-      playerId: playerSlot,
-      emote,
-      playerName,
-      timestamp: Date.now()
-    });
-  });
+    // Presence
+    cursorMove: { category: 'cursor', silentWhenLimited: true, handler: (data) => handleCursorMove(socket, data) },
+    sendEmote: { category: 'emote', handler: (data) => handleSendEmote(socket, io, data) }
+  }, logger);
 
   socket.on('disconnect', () => {
     logger.info(`Player disconnected: ${socket.id}`);

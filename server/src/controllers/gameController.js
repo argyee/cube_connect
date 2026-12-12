@@ -1,6 +1,6 @@
 import roomManager from '../services/roomManager.js';
 import logger from '../utils/logger.js';
-import { applyAction, removePlayer } from '../../../shared/rules/index.js';
+import { applyAction, removePlayer } from '../../../shared/rules/index.ts';
 import { restartTurnTimer, clearTurnTimer } from '../services/turnTimer.js';
 
 // Send the authoritative state to everyone in the room. serverTime lets
@@ -358,4 +358,31 @@ export const handlePlayerRemoved = (io, { roomCode, playerSlot, roomDeleted }) =
     restartTimer(io, room);
   }
   broadcastGameState(io, roomCode, room.gameState);
+};
+
+// Live cursor: relay to the other players in the room
+export const handleCursorMove = (socket, { roomCode, row, col }) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) return;
+  const playerSlot = getSocketSlot(room, socket);
+  if (playerSlot === -1) return;
+
+  socket.to(roomCode).emit('playerCursorMove', { playerId: playerSlot, row, col });
+};
+
+// Emote reaction: broadcast to everyone in the room
+export const handleSendEmote = (socket, io, { roomCode, emote }) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) return;
+  const playerSlot = getSocketSlot(room, socket);
+  if (playerSlot === -1) return;
+
+  const playerName = room.players.find(p => p.slot === playerSlot)?.name;
+  logger.debug(`Emote sent: player ${playerSlot} (${playerName}) sent ${emote} in room ${roomCode}`);
+  io.to(roomCode).emit('playerEmote', {
+    playerId: playerSlot,
+    emote,
+    playerName,
+    timestamp: Date.now()
+  });
 };

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import logger from '../utils/logger.js';
-import { createGame } from '../../../shared/rules/index.js';
+import { createGame } from '../../../shared/rules/index.ts';
 import { customAlphabet } from 'nanoid';
 import { hexadecimalUppercase } from 'nanoid-dictionary';
 
