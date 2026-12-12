@@ -114,3 +114,17 @@ export const checkWin = (row, col, playerId, board, winCondition) => {
 
   return { isWin: false, winningLine: [] };
 };
+
+/**
+ * Index of the next player after `current` who is still in the game
+ * (players removed after disconnecting are marked `out`). Returns `current`
+ * when nobody else is left.
+ */
+export const getNextActivePlayer = (players, current) => {
+  const count = players.length;
+  for (let step = 1; step <= count; step++) {
+    const candidate = (current + step) % count;
+    if (!players[candidate]?.out) return candidate;
+  }
+  return current;
+};

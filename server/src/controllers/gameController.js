@@ -7,11 +7,36 @@ import {
   canMoveCube,
   checkWin,
   isValidPosition,
-  isValidCubeKey
+  isValidCubeKey,
+  getNextActivePlayer
 } from '../utils/gameLogic.js';
+import { restartTurnTimer, clearTurnTimer } from '../services/turnTimer.js';
 
 // Board values are player ids, and player 1 has id 0, so never use a truthy check.
 const isOccupied = (board, key) => board[key] !== undefined;
+
+// Send the authoritative state to everyone in the room. serverTime lets
+// clients correct for clock differences when counting down to turnEndsAt.
+const broadcastGameState = (io, roomCode, gameState) => {
+  io.to(roomCode).emit('gameStateUpdate', { gameState, serverTime: Date.now() });
+};
+
+// Restart (or clear) the turn timer; on expiry the server skips the turn.
+const restartTimer = (io, room) => {
+  restartTurnTimer(room, (roomCode) => handleTurnExpired(io, roomCode));
+};
+
+export const handleTurnExpired = (io, roomCode) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room?.started || !room.gameState || room.gameState.winner) return;
+
+  const gameState = room.gameState;
+  logger.info(`Turn timed out in ${roomCode}: player ${gameState.currentPlayer}`);
+  gameState.selectedCube = null;
+  gameState.currentPlayer = getNextActivePlayer(gameState.players, gameState.currentPlayer);
+  restartTimer(io, room);
+  broadcastGameState(io, roomCode, gameState);
+};
 
 // The slot of the player behind this socket, or -1. Never trust a slot sent by the client.
 const getSocketSlot = (room, socket) => {
@@ -153,6 +178,7 @@ export const handleStartGame = (socket, io, { roomCode } = {}) => {
   }
 
   logger.info(`Game started in room ${roomCode}`);
+  restartTimer(io, existingRoom);
   // Get room to access maxPlayers, cubesPerPlayer, and players
   const room = roomManager.getRoom(roomCode);
   
@@ -165,7 +191,9 @@ export const handleStartGame = (socket, io, { roomCode } = {}) => {
       roomCode: roomCode,
       playerSlot: player.slot,
       maxPlayers: room.maxPlayers,
-      cubesPerPlayer: room.cubesPerPlayer
+      cubesPerPlayer: room.cubesPerPlayer,
+      timerEnabled: room.timerEnabled,
+      serverTime: Date.now()
     });
   });
 };
@@ -204,10 +232,11 @@ export const handleSkipTurn = (socket, io, { roomCode }) => {
   
   // Clear any selected cube and advance turn
   gameState.selectedCube = null;
-  gameState.currentPlayer = (gameState.currentPlayer + 1) % gameState.players.length;
-  
+  gameState.currentPlayer = getNextActivePlayer(gameState.players, gameState.currentPlayer);
+
   roomManager.updateGameState(roomCode, gameState);
-  io.to(roomCode).emit('gameStateUpdate', { gameState });
+  restartTimer(io, room);
+  broadcastGameState(io, roomCode, gameState);
 };
 
 export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube } = {}) => {
@@ -253,6 +282,7 @@ export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube } 
   }
 
   const key = getCubeKey(row, col);
+  const turnBefore = gameState.currentPlayer;
   const playerId = gameState.players[gameState.currentPlayer].id;
   const isMovementPhase = gameState.players[gameState.currentPlayer].cubesLeft === 0;
 
@@ -301,8 +331,13 @@ export const handleMakeMove = (socket, io, { roomCode, row, col, selectedCube } 
   // Log current game state for debugging
   logger.debug(`After move - roomCode=${roomCode}, currentPlayer=${gameState.currentPlayer}, players.length=${gameState.players.length}, board keys=${Object.keys(gameState.board).length}`);
 
+  // A completed move (not just selecting a cube) starts the next turn's clock
+  if (gameState.currentPlayer !== turnBefore || gameState.winner) {
+    restartTimer(io, room);
+  }
+
   // Broadcast updated game state to all players
-  io.to(roomCode).emit('gameStateUpdate', { gameState });
+  broadcastGameState(io, roomCode, gameState);
 
   if (gameState.winner) {
     logger.info(`Game won in ${roomCode}: ${gameState.winner.name}`);
@@ -339,7 +374,7 @@ const handlePlacementMove = (gameState, row, col, key, playerId, socket) => {
     gameState: {
       board: newBoard,
       players: newPlayers,
-      currentPlayer: isWin ? gameState.currentPlayer : (gameState.currentPlayer + 1) % gameState.players.length,
+      currentPlayer: isWin ? gameState.currentPlayer : getNextActivePlayer(gameState.players, gameState.currentPlayer),
       winner,
       winningLine: isWin ? winningLine : []
     }
@@ -392,7 +427,7 @@ const handleMovementMove = (gameState, key, playerId, selectedCube, socket) => {
       gameState: {
         board: newBoard,
         players: gameState.players,
-        currentPlayer: isWin ? gameState.currentPlayer : (gameState.currentPlayer + 1) % gameState.players.length,
+        currentPlayer: isWin ? gameState.currentPlayer : getNextActivePlayer(gameState.players, gameState.currentPlayer),
         winner,
         winningLine: isWin ? winningLine : [],
         selectedCube: null
@@ -484,7 +519,9 @@ export const handleReconnect = (socket, io, { roomCode, playerSlot }, callback) 
       roomCode: roomCode,
       playerSlot: result.playerSlot,
       maxPlayers: result.room.maxPlayers,
-      cubesPerPlayer: result.room.cubesPerPlayer
+      cubesPerPlayer: result.room.cubesPerPlayer,
+      timerEnabled: result.room.timerEnabled,
+      serverTime: Date.now()
     });
   }
 };
@@ -539,4 +576,59 @@ export const handleSetNotReady = (socket, io, { roomCode } = {}) => {
   logger.debug(`Player ${playerSlot} is not ready in room ${roomCode}`);
   // Broadcast not ready status to all players in room
   io.to(roomCode).emit('playerNotReady', { playerSlot });
+};
+
+export const handleSetTimerEnabled = (socket, io, { roomCode, enabled } = {}) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) return;
+
+  if (getSocketSlot(room, socket) !== 0) {
+    logger.warn(`Non-host attempted to change timer state in ${roomCode}`);
+    socket.emit('error', { message: 'Only the host can change the timer' });
+    return;
+  }
+
+  room.timerEnabled = enabled === true;
+  logger.info(`Host changed timer state to ${room.timerEnabled} in room ${roomCode}`);
+  io.to(roomCode).emit('timerStateChanged', { enabled: room.timerEnabled });
+
+  if (room.started && room.gameState) {
+    restartTimer(io, room);
+    broadcastGameState(io, roomCode, room.gameState);
+  }
+};
+
+// Called when a disconnected player's grace period runs out and they are removed.
+export const handlePlayerRemoved = (io, { roomCode, playerSlot, roomDeleted }) => {
+  if (roomDeleted) {
+    clearTurnTimer(roomCode);
+    return;
+  }
+
+  const room = roomManager.getRoom(roomCode);
+  if (!room) return;
+
+  io.to(roomCode).emit('playerLeft', { players: room.players });
+
+  const gameState = room.gameState;
+  if (!room.started || !gameState || gameState.winner) return;
+
+  const remaining = gameState.players.filter(p => !p.out);
+  if (remaining.length === 1) {
+    // Last player standing wins
+    gameState.winner = remaining[0];
+    gameState.winningLine = [];
+    gameState.selectedCube = null;
+    logger.info(`Game in ${roomCode} won by ${remaining[0].name}: last player remaining`);
+  } else if (gameState.currentPlayer === playerSlot) {
+    gameState.selectedCube = null;
+    gameState.currentPlayer = getNextActivePlayer(gameState.players, playerSlot);
+    logger.info(`Skipped removed player ${playerSlot} in ${roomCode}`);
+  } else {
+    broadcastGameState(io, roomCode, gameState);
+    return;
+  }
+
+  restartTimer(io, room);
+  broadcastGameState(io, roomCode, gameState);
 };

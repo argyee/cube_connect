@@ -1,22 +1,38 @@
 import React, { useEffect, useState } from 'react';
 import { Timer } from 'lucide-react';
 
+const secondsUntil = (endsAt) => Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+
+/**
+ * Countdown for the current turn.
+ * - Online: pass `endsAt` (deadline on this device's clock). It only displays the
+ *   countdown; the server skips the turn when time runs out.
+ * - Local: no `endsAt`; it counts down itself and calls `onTimeout`.
+ */
 const TurnTimer = ({
   isActive,
   timerSeconds,
   onTimeout,
   currentPlayer,
-  players
+  players,
+  endsAt
 }) => {
-  const [timeLeft, setTimeLeft] = useState(timerSeconds);
+  const isServerClock = typeof endsAt === 'number';
+  const [timeLeft, setTimeLeft] = useState(isServerClock ? secondsUntil(endsAt) : timerSeconds);
 
   useEffect(() => {
-    // Reset timer when turn changes
-    setTimeLeft(timerSeconds);
-  }, [currentPlayer, timerSeconds]);
+    // Reset timer when turn changes (local) or the server deadline moves (online)
+    setTimeLeft(isServerClock ? secondsUntil(endsAt) : timerSeconds);
+  }, [currentPlayer, timerSeconds, endsAt, isServerClock]);
 
   useEffect(() => {
-    if (!isActive || timeLeft <= 0) return;
+    if (!isActive || !isServerClock) return;
+    const interval = setInterval(() => setTimeLeft(secondsUntil(endsAt)), 250);
+    return () => clearInterval(interval);
+  }, [isActive, isServerClock, endsAt]);
+
+  useEffect(() => {
+    if (!isActive || isServerClock || timeLeft <= 0) return;
 
     const interval = setInterval(() => {
       setTimeLeft(prev => {
@@ -30,11 +46,11 @@ const TurnTimer = ({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isActive, timeLeft, onTimeout]);
+  }, [isActive, isServerClock, timeLeft, onTimeout]);
 
   if (!isActive) return null;
 
-  const percentage = (timeLeft / timerSeconds) * 100;
+  const percentage = Math.min(100, (timeLeft / timerSeconds) * 100);
   const isLowTime = timeLeft <= 10;
   const player = players[currentPlayer];
 
