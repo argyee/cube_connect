@@ -39,6 +39,17 @@ jobs:
       - run: npm test
         working-directory: server
 
+  shared-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # No dependencies to install: the rules module is plain JavaScript
+      - run: npm test
+        working-directory: shared
+
   client-build:
     runs-on: ubuntu-latest
     steps:
