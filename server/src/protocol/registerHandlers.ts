@@ -2,7 +2,7 @@
  * Wires socket events to handlers with validation and rate limiting in front.
  * A message that fails its schema or arrives too fast never reaches a handler.
  */
-import { clientEvents, type ClientEventName } from './events.ts';
+import { clientEvents, type ClientEventName, type ClientEventPayload } from './events.ts';
 import { createRateLimiter, type LimitCategory } from './rateLimit.ts';
 
 // Minimal shape of what we use from a Socket.IO socket (keeps this testable)
@@ -18,16 +18,16 @@ export interface LoggerLike {
 
 type Callback = (error: string | null, ...rest: unknown[]) => void;
 
-export interface Route {
+export interface Route<E extends ClientEventName = ClientEventName> {
   category: LimitCategory;
   /** Event used to tell the sender their message was rejected. */
   rejectWith?: 'error' | 'invalidMove';
   /** Drop over-limit messages without telling the sender (cursor updates). */
   silentWhenLimited?: boolean;
-  handler: (payload: never, callback?: Callback) => void;
+  handler: (payload: ClientEventPayload<E>, callback?: Callback) => void;
 }
 
-export type Routes = Partial<Record<ClientEventName, Route>>;
+export type Routes = { [E in ClientEventName]?: Route<E> };
 
 export const registerHandlers = (socket: SocketLike, routes: Routes, logger: LoggerLike) => {
   const limiter = createRateLimiter();

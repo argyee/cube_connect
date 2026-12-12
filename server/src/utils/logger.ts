@@ -7,6 +7,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isDevelopment = process.env.NODE_ENV !== 'production';
+// Tests run with NODE_ENV=test: keep their output readable and write no log files
+const isTest = process.env.NODE_ENV === 'test';
 
 // Define log levels
 const levels = {
@@ -46,7 +48,7 @@ const fileFormat = winston.format.combine(
 );
 
 // Transports
-const transports = [
+const transports: winston.transport[] = [
   // Console transport - always enabled (Docker log driver or terminal)
   new winston.transports.Console({
     format: consoleFormat,
@@ -55,14 +57,14 @@ const transports = [
 ];
 
 // In development only, also log to file for inspection
-if (isDevelopment) {
+if (isDevelopment && !isTest) {
   transports.push(
     new DailyRotateFile({
       filename: path.join(__dirname, '../../logs/dev-%DATE%.log'),
       datePattern: 'YYYY-MM-DD',
       format: fileFormat,
       maxSize: '20m',
-      maxDays: '7d',
+      maxFiles: '7d',
       utc: false
     })
   );
@@ -73,6 +75,7 @@ const logger = winston.createLogger({
   levels,
   level: isDevelopment ? 'debug' : 'info',
   defaultMeta: { service: 'cube-connect-server' },
+  silent: isTest,
   transports
 });
 

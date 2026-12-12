@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import roomManager from '../src/services/roomManager.js';
+import roomManager from '../src/services/roomManager.ts';
 import {
   handleStartGame,
   handlePlace,
@@ -8,9 +8,9 @@ import {
   handleSkipTurn,
   handleSetTimerEnabled,
   handlePlayerRemoved
-} from '../src/controllers/gameController.js';
+} from '../src/controllers/gameController.ts';
 import { getNextActivePlayer } from '../../shared/rules/index.ts';
-import { TURN_SECONDS, hasTurnTimer, clearTurnTimer } from '../src/services/turnTimer.js';
+import { TURN_SECONDS, hasTurnTimer } from '../src/services/turnTimer.ts';
 
 const makeSocket = (id) => {
   const emitted = [];
@@ -34,17 +34,7 @@ const makeIo = () => {
   };
 };
 
-const resetState = () => {
-  for (const code of roomManager.rooms.keys()) clearTurnTimer(code);
-  for (const timeout of roomManager.roomDeletionTimers.values()) clearTimeout(timeout);
-  for (const room of roomManager.disconnectedPlayers.values()) {
-    for (const entry of Object.values(room)) clearTimeout(entry.timeout);
-  }
-  roomManager.rooms.clear();
-  roomManager.playerRooms.clear();
-  roomManager.disconnectedPlayers.clear();
-  roomManager.roomDeletionTimers.clear();
-};
+const resetState = () => roomManager.reset();
 
 // Starts a game with `count` players; sockets[0] is the host.
 const startGame = (count, io = makeIo()) => {
@@ -60,8 +50,6 @@ const removePlayer = (io, roomCode, slot) => {
   const room = roomManager.getRoom(roomCode);
   const socketId = room.players.find(p => p.slot === slot).socketId;
   roomManager.leaveRoom(socketId);
-  const entry = roomManager.disconnectedPlayers.get(roomCode)[slot];
-  clearTimeout(entry.timeout);
   const listener = (event) => handlePlayerRemoved(io, event);
   roomManager.once('playerRemoved', listener);
   roomManager.removeDisconnectedPlayer(roomCode, slot);
@@ -201,7 +189,7 @@ test('reconnecting players are told whether the timer is on', async () => {
   handleSetTimerEnabled(sockets[0], io, { roomCode, enabled: true });
   roomManager.leaveRoom(sockets[1].id);
 
-  const { handleReconnect } = await import('../src/controllers/gameController.js');
+  const { handleReconnect } = await import('../src/controllers/gameController.ts');
   const returning = makeSocket('p1-again');
   handleReconnect(returning, io, { roomCode, playerSlot: 1 }, () => {});
   const started = returning.emitted.find(e => e.event === 'gameStarted').payload;

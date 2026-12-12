@@ -60,4 +60,7 @@ export const clientEvents = {
 } as const;
 
 export type ClientEventName = keyof typeof clientEvents;
-export type ClientEventPayload<E extends ClientEventName> = z.infer<(typeof clientEvents)[E]>;
+/** What a handler receives, after parsing (names trimmed, defaults filled in). */
+export type ClientEventPayload<E extends ClientEventName> = z.output<(typeof clientEvents)[E]>;
+/** What a client may send. */
+export type ClientEventInput<E extends ClientEventName> = z.input<(typeof clientEvents)[E]>;
