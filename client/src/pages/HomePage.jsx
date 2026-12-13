@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/useGame';
 import { WIN_CONDITIONS, MIN_PLAYERS, MAX_PLAYERS, RECOMMENDED_CUBES } from '../utils/constants';
 import PlayerSetup from '../components/PlayerSetup';
-import { Users, Box } from 'lucide-react';
+import HowToPlay, { shouldShowRulesOnFirstVisit } from '../components/HowToPlay';
+import { Users, Box, HelpCircle } from 'lucide-react';
 import { loadRoomSession, clearRoomSession } from '../utils/sessionStorage';
 import logger from '../utils/logger';
 import { toast } from 'react-toastify';
@@ -27,6 +28,8 @@ const HomePage = () => {
   const [isConnecting, setIsConnecting] = useState(false);
   const [, setConnectionTimeout] = useState(false);
   const [savedRoomSession, setSavedRoomSession] = useState(null);
+  // The rules open by themselves on a player's first visit
+  const [showRules, setShowRules] = useState(shouldShowRulesOnFirstVisit);
 
   // Multiplayer configuration
   const [playerName, setPlayerName] = useState(() => {
@@ -244,16 +247,15 @@ const HomePage = () => {
             )}
           </div>
 
-          <div className="p-4 bg-slate-50 rounded-lg text-sm text-slate-600">
-            <p className="font-semibold mb-2">Game Rules:</p>
-            <ul className="list-disc list-inside space-y-1 text-xs">
-              <li>Get 4/5/6 cubes in a row in any direction to win.</li>
-              <li>Place cubes adjacent to existing ones.</li>
-              <li>When out of cubes, you move an existing one.</li>
-              <li>You can only move a cube if all remaining cubes stay connected (vertical/horizontal links only)</li>
-            </ul>
-          </div>
+          <button
+            onClick={() => setShowRules(true)}
+            className="w-full flex items-center justify-center gap-2 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-colors"
+          >
+            <HelpCircle size={16} aria-hidden="true" />
+            How to play
+          </button>
         </div>
+        {showRules && <HowToPlay onClose={() => setShowRules(false)} />}
       </div>
     );
   }
