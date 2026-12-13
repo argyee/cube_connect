@@ -68,11 +68,7 @@ const HomePage = () => {
   };
 
   const handleCreateRoom = async () => {
-    if (!playerName.trim()) {
-      toast.warning('Please enter a nickname');
-      return;
-    }
-    
+    // The nickname is optional: the server names unnamed players "Player N"
     // Clear any existing room session before creating new room
     clearRoomSession();
     setSavedRoomSession(null);
@@ -101,11 +97,7 @@ const HomePage = () => {
   };
 
   const handleJoinRoom = async () => {
-    if (!playerName.trim()) {
-      toast.warning('Please enter a nickname');
-      return;
-    }
-    
+    // The nickname is optional: the server names unnamed players "Player N"
     if (joinCode.trim().length !== 6) {
       toast.error('Room code must be 6 characters');
       return;

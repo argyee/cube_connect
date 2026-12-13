@@ -62,6 +62,13 @@ const startTwoPlayerGame = async () => {
   assert.equal((await guestJoined).playerSlot, 1);
   assert.equal((await hostSeesGuest).players.length, 2);
 
+  const guestSeesReady = next(guest, 'playerReady');
+  host.emit('setReady', { roomCode });
+  await guestSeesReady;
+  const hostSeesReady = next(host, 'playerReady');
+  guest.emit('setReady', { roomCode });
+  await hostSeesReady;
+
   const hostStarted = next(host, 'gameStarted');
   const guestStarted = next(guest, 'gameStarted');
   host.emit('startGame', { roomCode });
@@ -97,6 +104,11 @@ test('create, join and start a game; only the host can start', async () => {
   const rejected = next(guest, 'error');
   guest.emit('startGame', { roomCode });
   assert.equal((await rejected).message, 'Only the host can start the game');
+
+  // The host isn't ready yet
+  const notReady = next(host, 'error');
+  host.emit('startGame', { roomCode });
+  assert.equal((await notReady).message, 'Everyone must be ready to start');
 });
 
 test('moves are applied by the server and broadcast to everyone', async () => {
@@ -157,4 +169,89 @@ test('reconnecting to a seat nobody left is refused', async () => {
   const stranger = await newClient();
   const ack = await stranger.emitWithAck('reconnect', { roomCode, playerSlot: 1 });
   assert.equal(ack, 'No disconnected player found for this slot');
+});
+
+// Host wins with four in a row: host on row 10, guest on row 11.
+const playToWin = async ({ host, guest, roomCode }) => {
+  const moves = [
+    [host, 10, 10], [guest, 11, 10], [host, 10, 11], [guest, 11, 11], [host, 10, 12], [guest, 11, 12], [host, 10, 13]
+  ];
+  let last;
+  for (const [client, row, col] of moves) {
+    const update = next(host, 'gameStateUpdate');
+    client.emit('place', { roomCode, row, col });
+    last = await update;
+  }
+  assert.equal(last.gameState.winner.name, 'Host');
+  return last.gameState;
+};
+
+test('after a win, everyone voting for a rematch starts a new game with the next player first', async () => {
+  const game = await startTwoPlayerGame();
+  const { host, guest, roomCode } = game;
+  await playToWin(game);
+
+  const hostSeesVote = next(host, 'rematchVotes');
+  const guestSeesVote = next(guest, 'rematchVotes');
+  host.emit('voteRematch', { roomCode, vote: true });
+  assert.deepEqual(await hostSeesVote, { votes: [0], needed: 2 });
+  assert.deepEqual(await guestSeesVote, { votes: [0], needed: 2 });
+
+  const hostRestart = next(host, 'gameStarted');
+  const guestRestart = next(guest, 'gameStarted');
+  guest.emit('voteRematch', { roomCode, vote: true });
+  const [h, g] = await Promise.all([hostRestart, guestRestart]);
+  assert.equal(h.roomCode, roomCode);
+  assert.equal(h.playerSlot, 0);
+  assert.equal(g.playerSlot, 1);
+  assert.deepEqual(h.gameState.board, {});
+  assert.equal(h.gameState.winner, null);
+  assert.equal(h.gameState.currentPlayer, 1, 'the guest goes first this time');
+  assert.deepEqual(h.gameState.players.map(p => p.cubesLeft), [14, 14]);
+
+  // The new game is playable, starting with the guest
+  const update = next(host, 'gameStateUpdate');
+  guest.emit('place', { roomCode, row: 5, col: 5 });
+  assert.equal((await update).gameState.board['5,5'], 1);
+});
+
+test('a rematch vote can be withdrawn, and needs a finished game', async () => {
+  const game = await startTwoPlayerGame();
+  const { host, roomCode } = game;
+
+  const tooEarly = next(host, 'error');
+  host.emit('voteRematch', { roomCode, vote: true });
+  assert.equal((await tooEarly).message, 'The game is still going');
+
+  await playToWin(game);
+  const voted = next(host, 'rematchVotes');
+  host.emit('voteRematch', { roomCode, vote: true });
+  assert.deepEqual((await voted).votes, [0]);
+  const withdrawn = next(host, 'rematchVotes');
+  host.emit('voteRematch', { roomCode, vote: false });
+  assert.deepEqual((await withdrawn).votes, []);
+});
+
+test('a player dropping out of a finished game changes who the vote waits for', async () => {
+  const game = await startTwoPlayerGame();
+  const { host, guest, roomCode } = game;
+  await playToWin(game);
+
+  const voted = next(host, 'rematchVotes');
+  host.emit('voteRematch', { roomCode, vote: true });
+  await voted;
+
+  // Alone in the room: no rematch, the vote now counts only the host
+  const afterDrop = next(host, 'rematchVotes');
+  guest.disconnect();
+  assert.deepEqual(await afterDrop, { votes: [0], needed: 1 });
+
+  // The guest comes back and votes: the rematch starts
+  const rejoined = await newClient();
+  const backInVote = next(host, 'rematchVotes');
+  await rejoined.emitWithAck('reconnect', { roomCode, playerSlot: 1 });
+  assert.deepEqual(await backInVote, { votes: [0], needed: 2 });
+  const restart = next(host, 'gameStarted');
+  rejoined.emit('voteRematch', { roomCode, vote: true });
+  assert.equal((await restart).gameState.currentPlayer, 1);
 });

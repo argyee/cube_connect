@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, applyAction, removePlayer, getNextActivePlayer, getConnectedComponents } from '../index.ts';
+import { createGame, createRematch, applyAction, removePlayer, getNextActivePlayer, getConnectedComponents } from '../index.ts';
 
 const newGame = (count = 2, { cubesPerPlayer = 14, winCondition = 4 } = {}) =>
   createGame({
@@ -226,4 +226,30 @@ test('a full game on a small board plays out consistently', () => {
     assert.equal(onBoard, placed, 'every placed cube is on the board');
     assert.ok(getConnectedComponents(s.board).length <= 1, 'board stays connected');
   }
+});
+
+test('createRematch clears the board, refills cubes and passes the first turn on', () => {
+  let state = newGame(3);
+  state = applyAction(state, { type: 'place', player: 0, row: 10, col: 10 }).state;
+  state = applyAction(state, { type: 'place', player: 1, row: 10, col: 11 }).state;
+  state = { ...state, winner: state.players[1], winningLine: ['10,11'] };
+
+  const next = createRematch(state, 2);
+  assert.deepEqual(next.board, {});
+  assert.equal(next.winner, null);
+  assert.deepEqual(next.winningLine, []);
+  assert.deepEqual(next.players.map(p => p.cubesLeft), [2, 2, 2]);
+  assert.equal(next.firstPlayer, 1);
+  assert.equal(next.currentPlayer, 1);
+  assert.equal(next.winCondition, state.winCondition);
+
+  // And on again, wrapping round
+  assert.equal(createRematch(createRematch(next, 2), 2).currentPlayer, 0);
+});
+
+test('createRematch skips players who left', () => {
+  const state = removePlayer(newGame(3), 1);
+  const next = createRematch(state, 2);
+  assert.equal(next.players[1].out, true);
+  assert.equal(next.currentPlayer, 2);
 });

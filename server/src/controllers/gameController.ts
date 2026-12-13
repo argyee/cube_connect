@@ -28,6 +28,47 @@ const getSocketSlot = (room: Room, socket: Pick<GameSocket, 'id'>) => {
   return player ? player.slot : -1;
 };
 
+// Tell each player the game (re)started, with their own slot
+const sendGameStarted = (io: GameServer, room: Room) => {
+  if (!room.gameState) return;
+  for (const player of room.players) {
+    io.to(player.socketId).emit('gameStarted', {
+      gameState: room.gameState,
+      roomCode: room.code,
+      playerSlot: player.slot,
+      maxPlayers: room.maxPlayers,
+      cubesPerPlayer: room.cubesPerPlayer,
+      timerEnabled: room.timerEnabled,
+      serverTime: Date.now()
+    });
+  }
+};
+
+// Players who are here right now (not in their reconnect grace period)
+const connectedSlots = (room: Room) => room.players.filter(p => !room.disconnected[p.slot]).map(p => p.slot);
+
+/**
+ * After a win: start the rematch once every connected player (at least two)
+ * has voted for it, otherwise tell everyone where the vote stands.
+ */
+const checkRematch = (io: GameServer, room: Room) => {
+  if (!room.started || !room.gameState?.winner) return;
+
+  const connected = connectedSlots(room);
+  room.rematchVotes = room.rematchVotes.filter(slot => room.players.some(p => p.slot === slot));
+  const everyoneIn = connected.length >= 2 && connected.every(slot => room.rematchVotes.includes(slot));
+
+  if (!everyoneIn) {
+    io.to(room.code).emit('rematchVotes', { votes: room.rematchVotes, needed: connected.length });
+    return;
+  }
+
+  const result = roomManager.startRematch(room.code);
+  if (!result.success) return;
+  restartTimer(io, room);
+  sendGameStarted(io, room);
+};
+
 /**
  * Every game action goes through here: check the sender is in a started game,
  * apply the shared rules as that player, store the result and broadcast it.
@@ -164,6 +205,11 @@ export const handleStartGame = (socket: GameSocket, io: GameServer, { roomCode }
     return;
   }
 
+  if (existingRoom.players.some(p => !p.ready)) {
+    socket.emit('error', { message: 'Everyone must be ready to start' });
+    return;
+  }
+
   const result = roomManager.startGame(roomCode);
 
   if (!result.success) {
@@ -173,23 +219,8 @@ export const handleStartGame = (socket: GameSocket, io: GameServer, { roomCode }
   }
 
   logger.info(`Game started in room ${roomCode}`);
-  const room = existingRoom;
-  restartTimer(io, room);
-
-  // Send individual gameStarted event to each player with their playerSlot
-  // This ensures each client knows its own slot for session persistence
-  room.players.forEach((player) => {
-    logger.info(`Sending gameStarted to player slot ${player.slot} (${player.socketId}) in room ${roomCode}`);
-    io.to(player.socketId).emit('gameStarted', {
-      gameState: result.gameState,
-      roomCode: roomCode,
-      playerSlot: player.slot,
-      maxPlayers: room.maxPlayers,
-      cubesPerPlayer: room.cubesPerPlayer,
-      timerEnabled: room.timerEnabled,
-      serverTime: Date.now()
-    });
-  });
+  restartTimer(io, existingRoom);
+  sendGameStarted(io, existingRoom);
 };
 
 export const handleSkipTurn = (socket: GameSocket, io: GameServer, { roomCode }: Payload<'skipTurn'>) => {
@@ -211,6 +242,7 @@ export const handleDisconnect = (socket: GameSocket, io: GameServer) => {
 
   logger.info(`Player disconnected from room ${result.room.code}`);
   io.to(result.room.code).emit('playerLeft', { players: result.room.players });
+  checkRematch(io, result.room);
 };
 
 export const handleReconnect = (socket: GameSocket, io: GameServer, { roomCode, playerSlot }: Payload<'reconnect'>, callback?: Ack) => {
@@ -258,6 +290,8 @@ export const handleReconnect = (socket: GameSocket, io: GameServer, { roomCode, 
       serverTime: Date.now()
     });
   }
+  // A finished game: the returning player changes who the vote is waiting for
+  checkRematch(io, result.room);
 };
 
 export const handleSetReady = (socket: GameSocket, io: GameServer, { roomCode }: Payload<'setReady'>) => {
@@ -357,6 +391,29 @@ export const handlePlayerRemoved = (io: GameServer, { roomCode, playerSlot, room
     restartTimer(io, room);
   }
   broadcastGameState(io, roomCode, room.gameState);
+  checkRematch(io, room);
+};
+
+export const handleVoteRematch = (socket: GameSocket, io: GameServer, { roomCode, vote }: Payload<'voteRematch'>) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room?.started || !room.gameState) {
+    socket.emit('error', { message: 'Game not started' });
+    return;
+  }
+  const playerSlot = getSocketSlot(room, socket);
+  if (playerSlot === -1) {
+    socket.emit('error', { message: 'You are not in this game' });
+    return;
+  }
+  if (!room.gameState.winner) {
+    socket.emit('error', { message: 'The game is still going' });
+    return;
+  }
+
+  room.rematchVotes = room.rematchVotes.filter(slot => slot !== playerSlot);
+  if (vote) room.rematchVotes.push(playerSlot);
+  logger.info(`Player ${playerSlot} ${vote ? 'wants' : 'no longer wants'} a rematch in ${roomCode}`);
+  checkRematch(io, room);
 };
 
 // Live cursor: relay to the other players in the room

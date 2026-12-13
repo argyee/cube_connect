@@ -42,6 +42,8 @@ const startTwoPlayerGame = ({ cubesPerPlayer = 14, winCondition = 4 } = {}) => {
   const room = roomManager.createRoom(winCondition, 2, cubesPerPlayer);
   roomManager.joinRoom(room.code, host.id, 'Host');
   roomManager.joinRoom(room.code, guest.id, 'Guest');
+  roomManager.setPlayerReady(room.code, 0);
+  roomManager.setPlayerReady(room.code, 1);
   handleStartGame(host, makeIo(), { roomCode: room.code });
   assert.equal(roomManager.getRoom(room.code).started, true);
   return { host, guest, roomCode: room.code, io: makeIo() };
@@ -177,6 +179,8 @@ test('only the host can start the game', () => {
   const room = roomManager.createRoom(4, 2, 14);
   roomManager.joinRoom(room.code, host.id, 'Host');
   roomManager.joinRoom(room.code, guest.id, 'Guest');
+  roomManager.setPlayerReady(room.code, 0);
+  roomManager.setPlayerReady(room.code, 1);
 
   handleStartGame(guest, makeIo(), { roomCode: room.code });
   assert.equal(guest.last().payload.message, 'Only the host can start the game');
@@ -186,6 +190,23 @@ test('only the host can start the game', () => {
   handleStartGame(stranger, makeIo(), { roomCode: room.code });
   assert.equal(roomManager.getRoom(room.code).started, false);
 
+  handleStartGame(host, makeIo(), { roomCode: room.code });
+  assert.equal(roomManager.getRoom(room.code).started, true);
+});
+
+test('the game only starts once every player, host included, is ready', () => {
+  const host = makeSocket('host');
+  const guest = makeSocket('guest');
+  const room = roomManager.createRoom(4, 2, 14);
+  roomManager.joinRoom(room.code, host.id, 'Host');
+  roomManager.joinRoom(room.code, guest.id, 'Guest');
+
+  roomManager.setPlayerReady(room.code, 1);
+  handleStartGame(host, makeIo(), { roomCode: room.code });
+  assert.equal(host.last().payload.message, 'Everyone must be ready to start');
+  assert.equal(roomManager.getRoom(room.code).started, false);
+
+  roomManager.setPlayerReady(room.code, 0);
   handleStartGame(host, makeIo(), { roomCode: room.code });
   assert.equal(roomManager.getRoom(room.code).started, true);
 });

@@ -75,6 +75,7 @@ export const GameProvider = ({ children }) => {
     gameStarted: game.gameStarted,
     setGameStarted: game.setGameStarted,
     turnEndsAt: game.turnEndsAt,
+    gameNumber: game.gameNumber,
 
     // Connection
     socket,
@@ -95,6 +96,8 @@ export const GameProvider = ({ children }) => {
     isOnlineMode: room.isOnlineMode,
     turnTimerEnabled: room.turnTimerEnabled,
     setTurnTimerEnabled: room.setTurnTimerEnabled,
+    rematchVotes: room.rematchVotes,
+    rematchNeeded: room.rematchNeeded,
 
     // Presence
     playerCursors: presence.playerCursors,
@@ -121,6 +124,7 @@ export const GameProvider = ({ children }) => {
     placeCube: room.placeCube,
     moveCube: room.moveCube,
     skipTurn: room.skipTurn,
+    voteRematch: room.voteRematch,
     sendCursorPosition: presence.sendCursorPosition,
     sendEmote: presence.sendEmote,
     setTimerEnabledOnline: room.setTimerEnabledOnline,

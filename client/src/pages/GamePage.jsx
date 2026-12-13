@@ -6,7 +6,7 @@ import { loadGameState, loadRoomSession } from '../utils/sessionStorage';
 
 const GamePage = () => {
   const navigate = useNavigate();
-  const { gameStarted, isOnlineMode, isRestoringSession } = useGame();
+  const { gameStarted, isOnlineMode, isRestoringSession, gameNumber } = useGame();
 
   useEffect(() => {
     // After a refresh, the saved game is being restored: wait for it
@@ -40,7 +40,8 @@ const GamePage = () => {
     );
   }
 
-  return <Game />;
+  // A new key per game, so a rematch starts with fresh move history and clock
+  return <Game key={gameNumber} />;
 };
 
 export default GamePage;

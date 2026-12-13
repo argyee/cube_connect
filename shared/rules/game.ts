@@ -69,8 +69,28 @@ export const createGame = ({ players, cubesPerPlayer, winCondition, gridSize = G
   winCondition,
   winner: null,
   winningLine: [],
-  gridSize
+  gridSize,
+  firstPlayer: 0
 });
+
+/**
+ * A new game with the same players and settings: an empty board, everyone's
+ * cubes back in hand, and the first turn passed to the next player still in.
+ * Players who left stay out.
+ */
+export const createRematch = (previous: GameState, cubesPerPlayer: number): GameState => {
+  const players = previous.players.map(p => ({ ...p, cubesLeft: cubesPerPlayer }));
+  const firstPlayer = getNextActivePlayer(players, previous.firstPlayer ?? 0);
+  return {
+    ...previous,
+    board: {},
+    players,
+    currentPlayer: firstPlayer,
+    firstPlayer,
+    winner: null,
+    winningLine: []
+  };
+};
 
 /** True while the player still has cubes to place. */
 export const isPlacementPhase = (state: GameState, player: number = state.currentPlayer): boolean =>

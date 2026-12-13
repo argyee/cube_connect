@@ -25,7 +25,8 @@ import {
   handleSetTimerEnabled,
   handlePlayerRemoved,
   handleCursorMove,
-  handleSendEmote
+  handleSendEmote,
+  handleVoteRematch
 } from './controllers/gameController.ts';
 import { registerHandlers, type SocketLike } from './protocol/registerHandlers.ts';
 import type { ClientToServerEvents, GameServer, ServerToClientEvents } from './types.ts';
@@ -101,6 +102,7 @@ export const createGameServer = () => {
       place: { category: 'game', rejectWith: 'invalidMove', handler: (data) => handlePlace(socket, io, data) },
       move: { category: 'game', rejectWith: 'invalidMove', handler: (data) => handleMove(socket, io, data) },
       skipTurn: { category: 'game', handler: (data) => handleSkipTurn(socket, io, data) },
+      voteRematch: { category: 'room', handler: (data) => handleVoteRematch(socket, io, data) },
 
       // Presence
       cursorMove: { category: 'cursor', silentWhenLimited: true, handler: (data) => handleCursorMove(socket, data) },

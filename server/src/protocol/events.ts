@@ -51,6 +51,7 @@ export const clientEvents = {
   place: z.object({ roomCode, row: z.number(), col: z.number() }),
   move: z.object({ roomCode, from: position, to: position }),
   skipTurn: inRoom,
+  voteRematch: z.object({ roomCode, vote: z.boolean() }),
   cursorMove: z.object({
     roomCode,
     row: z.number().int().min(0).max(99),
