@@ -24,6 +24,11 @@ export interface Player {
   out?: boolean;
 }
 
+/** One entry in the move history: a cube placed, or moved from (fromRow, fromCol). */
+export type MoveRecord =
+  | { type: 'place'; playerId: number; row: number; col: number }
+  | { type: 'move'; playerId: number; row: number; col: number; fromRow: number; fromCol: number };
+
 export interface GameState {
   board: Board;
   players: Player[];
@@ -36,6 +41,10 @@ export interface GameState {
   firstPlayer?: number;
   /** Online games only: turn deadline on the server clock (ms), or null. */
   turnEndsAt?: number | null;
+  /** Every place and move so far, oldest first. */
+  moves?: MoveRecord[];
+  /** Online games only: when the game started, on the server clock (ms). */
+  startedAt?: number;
 }
 
 export type PlaceAction = { type: 'place'; player: number; row: number; col: number };

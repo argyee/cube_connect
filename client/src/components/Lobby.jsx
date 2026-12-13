@@ -22,15 +22,15 @@ const Lobby = () => {
     playerReadyStatus
   } = useGame();
 
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = React.useState(null); // 'code' | 'link' | null
 
-  const handleCopyCode = async () => {
+  const copyText = async (text, what) => {
     try {
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(roomCode);
+        await navigator.clipboard.writeText(text);
       } else {
         const textarea = document.createElement('textarea');
-        textarea.value = roomCode;
+        textarea.value = text;
         textarea.setAttribute('readonly', '');
         textarea.style.position = 'absolute';
         textarea.style.left = '-9999px';
@@ -39,12 +39,17 @@ const Lobby = () => {
         document.execCommand('copy');
         document.body.removeChild(textarea);
       }
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 2000);
     } catch (err) {
-      console.error('Failed to copy room code', err);
+      console.error(`Failed to copy room ${what}`, err);
     }
   };
+
+  // Friends who open this link land straight on the room's join screen
+  const inviteLink = `${window.location.origin}/lobby/${roomCode}`;
+  const handleCopyCode = () => copyText(roomCode, 'code');
+  const handleCopyLink = () => copyText(inviteLink, 'link');
 
   // Clear session when leaving lobby
   const handleLeaveRoom = () => {
@@ -90,12 +95,18 @@ const Lobby = () => {
               title="Copy room code"
               aria-label="Copy room code to clipboard"
             >
-              {copied ? <CheckCircle size={20} /> : <Copy size={20} />}
+              {copied === 'code' ? <CheckCircle size={20} /> : <Copy size={20} />}
             </button>
           </div>
+          <button
+            onClick={handleCopyLink}
+            className="mt-2 w-full text-xs sm:text-sm font-medium text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-lg py-1.5 transition-colors"
+          >
+            Copy invite link
+          </button>
           {copied && (
-            <p className="text-center text-xs sm:text-sm text-green-600 mt-2">
-              Code copied to clipboard!
+            <p className="text-center text-xs sm:text-sm text-green-600 mt-1" role="status">
+              {copied === 'link' ? 'Invite link copied!' : 'Code copied to clipboard!'}
             </p>
           )}
         </div>
@@ -242,7 +253,7 @@ const Lobby = () => {
 
         <div className="mt-3 sm:mt-4 p-3 sm:p-4 bg-slate-50 rounded-lg text-xs text-slate-600">
           <p className="font-semibold mb-1">Tip:</p>
-          <p>Share the room code with your friends to invite them to play!</p>
+          <p>Send your friends the invite link, or the room code to type into Join Room.</p>
           <button
             onClick={() => setShowRules(true)}
             className="mt-2 flex items-center gap-1 font-medium text-blue-700 hover:text-blue-900"

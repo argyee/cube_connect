@@ -4,12 +4,14 @@ import App from './App.jsx'
 import './index.css'
 import {DevSupport} from "@react-buddy/ide-toolbox";
 import {ComponentPreviews, useInitial} from "./dev/index.js";
-import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { DndContext, closestCenter, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core';
 
-// Require a small drag distance so plain clicks still select/move cubes
+// Mouse: a small drag distance, so plain clicks still select and move cubes.
+// Touch: press and hold briefly, so a swipe still scrolls the board.
 const DndProvider = ({ children }) => {
     const sensors = useSensors(
-        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
         useSensor(KeyboardSensor)
     );
     return (
