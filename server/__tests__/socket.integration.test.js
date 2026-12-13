@@ -133,7 +133,15 @@ test('moves are applied by the server and broadcast to everyone', async () => {
 
   const seenByHost = next(host, 'gameStateUpdate');
   guest.emit('place', { roomCode, row: 10, col: 11 });
-  assert.equal((await seenByHost).gameState.board['10,11'], 1);
+  const latest = (await seenByHost).gameState;
+  assert.equal(latest.board['10,11'], 1);
+
+  // The server keeps the history and the start time, so a refresh can restore them
+  assert.deepEqual(latest.moves, [
+    { type: 'place', playerId: 0, row: 10, col: 10 },
+    { type: 'place', playerId: 1, row: 10, col: 11 }
+  ]);
+  assert.equal(typeof latest.startedAt, 'number');
 });
 
 test('a player who drops can reconnect to the same seat and keep playing', async () => {

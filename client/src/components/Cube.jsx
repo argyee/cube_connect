@@ -42,6 +42,8 @@ const Cube = ({
           ? 'none' 
           : 'transform 0.15s ease-out, box-shadow 0.15s ease-out',
         borderRadius: 'var(--cc-radius-cube)',
+        // Touch: a press-and-hold starts a drag; let the browser keep pinch-zoom and taps
+        touchAction: 'manipulation',
         ...externalStyle
       }}
       onDragStart={onDragStart}

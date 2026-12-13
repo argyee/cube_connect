@@ -75,6 +75,9 @@ export const GameProvider = ({ children }) => {
     gameStarted: game.gameStarted,
     setGameStarted: game.setGameStarted,
     turnEndsAt: game.turnEndsAt,
+    moves: game.moves,
+    setMoves: game.setMoves,
+    startedAt: game.startedAt,
     gameNumber: game.gameNumber,
 
     // Connection

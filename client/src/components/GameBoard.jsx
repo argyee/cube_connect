@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ZoomIn, ZoomOut, AlertTriangle } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import Cube from './Cube';
-import { getCubeKey } from '@shared/rules';
+import { getCubeKey, getMoveTargets } from '@shared/rules';
 import { GRID_SIZE } from '../utils/constants';
 import { findPlayerById } from '../utils/playerUtils';
 
@@ -25,6 +25,13 @@ const GameBoard = ({
   const [zoom, setZoom] = useState(1); // Zoom level: 0.5, 0.75, 1, 1.25, 1.5, 2
 
   const winningSet = new Set(winningLine);
+
+  // While a cube is picked up (dragged or selected), mark where it can go
+  const movingCube = dragEnabled ? activeDragCube || selectedCube : null;
+  const moveTargets = useMemo(
+    () => (movingCube ? getMoveTargets(board, movingCube, GRID_SIZE) : new Set()),
+    [board, movingCube]
+  );
 
   const columnLabels = Array.from({ length: GRID_SIZE }, (_, i) =>
     String.fromCharCode(65 + i) // A, B, C, ... T
@@ -142,6 +149,7 @@ const GameBoard = ({
                   activeDragCube={activeDragCube}
                   dragEnabled={dragEnabled}
                   isWinningCube={winningSet.has(getCubeKey(row, col))}
+                  isMoveTarget={moveTargets.has(getCubeKey(row, col))}
                   cellSize={cellSize}
                 />
               ))
@@ -170,6 +178,7 @@ const BoardCell = ({
   activeDragCube,
   dragEnabled,
   isWinningCube,
+  isMoveTarget,
   cellSize
 }) => {
   const key = getCubeKey(row, col);
@@ -211,16 +220,18 @@ const BoardCell = ({
         ${isSelected ? 'ring-2 ring-yellow-400 z-10' : ''}
         ${isWinningCube ? 'ring-2 ring-emerald-400 z-20' : ''}
         ${showCube ? 'shadow-sm hover:brightness-110' : 'bg-white hover:bg-slate-50'}
-        ${isOver && !hasCube ? 'bg-blue-100 cursor-copy' : 'cursor-pointer'}
+        ${isOver && !hasCube ? (isMoveTarget ? 'bg-blue-200 cursor-copy' : 'bg-red-50 cursor-not-allowed') : 'cursor-pointer'}
       `}
       style={{
         width: cellSize,
         height: cellSize,
         backgroundColor: showCube && player ? player.color : undefined,
+        // Squares the picked-up cube can move to
+        boxShadow: isMoveTarget && !isOver ? 'inset 0 0 0 2px rgba(59, 130, 246, 0.45)' : undefined,
         opacity: isDisconnected ? 0.85 : 1,
         borderRadius: 'var(--cc-radius-cell)'
       }}
-      aria-label={`Cell at ${String.fromCharCode(65 + col)}${row + 1}${hasCube ? ` with cube from ${player?.name}` : ''}`}
+      aria-label={`Cell at ${String.fromCharCode(65 + col)}${row + 1}${hasCube ? ` with cube from ${player?.name}` : ''}${isMoveTarget ? ', can move here' : ''}`}
       role="button"
       tabIndex={0}
     >

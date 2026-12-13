@@ -32,6 +32,7 @@ import type {
   GameAction,
   GameState,
   MoveAction,
+  MoveRecord,
   PlaceAction,
   Player,
   RuleErrorCode
@@ -70,7 +71,8 @@ export const createGame = ({ players, cubesPerPlayer, winCondition, gridSize = G
   winner: null,
   winningLine: [],
   gridSize,
-  firstPlayer: 0
+  firstPlayer: 0,
+  moves: []
 });
 
 /**
@@ -88,7 +90,8 @@ export const createRematch = (previous: GameState, cubesPerPlayer: number): Game
     currentPlayer: firstPlayer,
     firstPlayer,
     winner: null,
-    winningLine: []
+    winningLine: [],
+    moves: []
   };
 };
 
@@ -120,15 +123,15 @@ const finishTurn = (
   state: GameState,
   board: GameState['board'],
   players: Player[],
-  row: number,
-  col: number
+  record: MoveRecord
 ): GameState => {
-  const playerId = state.players[state.currentPlayer].id;
+  const { playerId, row, col } = record;
   const line = findWinningLine(board, row, col, playerId, state.winCondition);
   return {
     ...state,
     board,
     players,
+    moves: [...(state.moves ?? []), record],
     winner: line ? players[state.currentPlayer] : null,
     winningLine: line || [],
     currentPlayer: line ? state.currentPlayer : getNextActivePlayer(players, state.currentPlayer)
@@ -150,7 +153,7 @@ const applyPlace = (state: GameState, { row, col }: PlaceAction): ActionResult =
   const players = state.players.map((p, i) =>
     i === state.currentPlayer ? { ...p, cubesLeft: p.cubesLeft - 1 } : p
   );
-  return { ok: true, state: finishTurn(state, board, players, row, col) };
+  return { ok: true, state: finishTurn(state, board, players, { type: 'place', playerId: me.id, row, col }) };
 };
 
 const applyMove = (state: GameState, { from, to }: MoveAction): ActionResult => {
@@ -178,7 +181,8 @@ const applyMove = (state: GameState, { from, to }: MoveAction): ActionResult => 
   }
 
   const board = { ...lifted, [toKey]: me.id };
-  return { ok: true, state: finishTurn(state, board, state.players, to.row, to.col) };
+  const record: MoveRecord = { type: 'move', playerId: me.id, row: to.row, col: to.col, fromRow: from.row, fromCol: from.col };
+  return { ok: true, state: finishTurn(state, board, state.players, record) };
 };
 
 const applySkip = (state: GameState): ActionResult => ({

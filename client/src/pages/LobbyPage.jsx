@@ -23,6 +23,11 @@ const LobbyPage = () => {
   const [hasAttemptedRejoin, setHasAttemptedRejoin] = useState(false);
   const [rejoinError, setRejoinError] = useState(null);
   const [isMounted, setIsMounted] = useState(true);
+  // Opened from an invite link for a room this player isn't in yet
+  const [isInvite, setIsInvite] = useState(false);
+  const [inviteName, setInviteName] = useState(() => localStorage.getItem('cubeConnectPlayerName') || '');
+  const [inviteError, setInviteError] = useState(null);
+  const [isJoining, setIsJoining] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -55,10 +60,11 @@ const LobbyPage = () => {
     }
 
     const savedRoomSession = loadRoomSession();
-    
-    if (code && !savedRoomSession?.roomCode) {
-      logger.info('LobbyPage', 'Room code in URL but no saved session, redirecting to home', { code });
-      navigate('/');
+
+    // An invite link for a room we have no session for: ask to join it
+    if (code && savedRoomSession?.roomCode !== code.toUpperCase()) {
+      logger.info('LobbyPage', 'Opened an invite link', { code });
+      setIsInvite(true);
       return;
     }
     
@@ -123,6 +129,72 @@ const LobbyPage = () => {
       navigate(`/game/${roomCode}`);
     }
   }, [gameStarted, isOnlineMode, roomCode, navigate]);
+
+  const handleInviteJoin = async () => {
+    setIsJoining(true);
+    setInviteError(null);
+    try {
+      const name = inviteName.trim();
+      if (name) localStorage.setItem('cubeConnectPlayerName', name);
+      await connectSocket();
+      await joinRoom(code.toUpperCase(), name || null);
+      setIsInvite(false);
+    } catch (error) {
+      const message = error.message || 'Could not join the room';
+      logger.warn('LobbyPage', 'Invite join failed', { code, error: message });
+      setInviteError(
+        /not found|Invalid room code/i.test(message)
+          ? 'This room has expired or does not exist.'
+          : message === 'Game already started'
+            ? 'This game has already started.'
+            : message
+      );
+    } finally {
+      setIsJoining(false);
+    }
+  };
+
+  if (isInvite && !isInRoom) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-4" role="main">
+        <div className="bg-white rounded-lg shadow-2xl p-6 sm:p-8 max-w-md w-full">
+          <h1 className="text-2xl font-bold text-slate-800 mb-1">You’re invited to play</h1>
+          <p className="text-sm text-slate-600 mb-5">
+            Join room <span className="font-mono font-semibold tracking-wider">{code.toUpperCase()}</span> in Cube Connect.
+          </p>
+          <label htmlFor="invite-nickname-input" className="block text-sm font-medium text-slate-700 mb-2">
+            Your Nickname (Optional)
+          </label>
+          <input
+            id="invite-nickname-input"
+            type="text"
+            value={inviteName}
+            onChange={(e) => setInviteName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !isJoining) handleInviteJoin(); }}
+            placeholder="Enter your nickname"
+            maxLength={20}
+            className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+          />
+          {inviteError && (
+            <p className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm" role="alert">{inviteError}</p>
+          )}
+          <button
+            onClick={handleInviteJoin}
+            disabled={isJoining}
+            className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+          >
+            {isJoining ? 'Joining...' : 'Join Room'}
+          </button>
+          <button
+            onClick={() => navigate('/')}
+            className="w-full mt-2 text-sm text-slate-600 hover:text-slate-900 py-2"
+          >
+            Go to Home
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Loading state while rejoining
   if (isRejoining) {

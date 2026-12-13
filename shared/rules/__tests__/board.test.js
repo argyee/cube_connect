@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GRID_SIZE,
+  getMoveTargets,
   getCubeKey,
   parseCubeKey,
   isValidPosition,
@@ -117,4 +118,15 @@ test('findWinningLine needs the same player all the way', () => {
   assert.equal(findWinningLine(boardFrom('1101'), 0, 0, 1, 4), null);
   assert.equal(findWinningLine(boardFrom('111'), 0, 0, 1, 4), null);
   assert.ok(findWinningLine(boardFrom('0000'), 0, 0, 0, 4), 'player 1 (id 0) can win');
+});
+
+test('getMoveTargets lists the empty squares a cube can move to', () => {
+  // A row of three: 0,0 - 0,1 - 0,2
+  const board = { '0,0': 0, '0,1': 1, '0,2': 0 };
+  // The middle cube holds the row together: nowhere to go
+  assert.equal(getMoveTargets(board, '0,1').size, 0);
+  // The end cube can go next to what's left (0,0 and 0,1), but not back where it was
+  assert.deepEqual([...getMoveTargets(board, '0,2')].sort(), ['1,0', '1,1']);
+  // An empty square has no targets
+  assert.equal(getMoveTargets(board, '5,5').size, 0);
 });

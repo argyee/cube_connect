@@ -17,17 +17,28 @@ export const initialGameState = {
   gameStarted: false,
   // Online games: the turn deadline on this device's clock, or null
   turnEndsAt: null,
+  // Every place and move, oldest first (online: kept by the server)
+  moves: [],
+  // Online games: when the game started, on this device's clock, or null
+  startedAt: null,
   // Goes up with every game started (first game, rematch, restore), so views
   // that keep per-game state (move history, clock) can start fresh
   gameNumber: 0
 };
 
-// A turn deadline on the server clock, converted to this device's clock
-export const toLocalDeadline = (gameState, serverTime, now = Date.now()) => {
-  if (typeof gameState?.turnEndsAt !== 'number') return null;
+// A server-clock time (ms) converted to this device's clock
+export const toLocalTime = (serverValue, serverTime, now = Date.now()) => {
+  if (typeof serverValue !== 'number') return null;
   const offset = typeof serverTime === 'number' ? serverTime - now : 0;
-  return gameState.turnEndsAt - offset;
+  return serverValue - offset;
 };
+
+// The parts of a server broadcast that need the clock or a default
+const fromServer = (gameState, serverTime) => ({
+  turnEndsAt: toLocalTime(gameState.turnEndsAt, serverTime),
+  startedAt: toLocalTime(gameState.startedAt, serverTime),
+  moves: gameState.moves ?? []
+});
 
 // Guard against a currentPlayer outside the player list
 const safeCurrentPlayer = (gameState) => {
@@ -44,7 +55,7 @@ export const gameReducer = (state, action) => {
       return Object.is(value, state[action.key]) ? state : { ...state, [action.key]: value };
     }
     case 'serverStarted': {
-      const { gameState, turnEndsAt } = action;
+      const { gameState, timing } = action;
       return {
         ...state,
         board: gameState.board,
@@ -55,12 +66,12 @@ export const gameReducer = (state, action) => {
         winner: null,
         winningLine: [],
         selectedCube: null,
-        turnEndsAt,
+        ...timing,
         gameNumber: state.gameNumber + 1
       };
     }
     case 'serverUpdate': {
-      const { gameState, turnEndsAt } = action;
+      const { gameState, timing } = action;
       return {
         ...state,
         board: gameState.board,
@@ -70,7 +81,7 @@ export const gameReducer = (state, action) => {
         selectedCube: null,
         winner: gameState.winner || state.winner,
         winningLine: gameState.winningLine || [],
-        turnEndsAt
+        ...timing
       };
     }
     case 'startLocal': {
@@ -84,6 +95,8 @@ export const gameReducer = (state, action) => {
         selectedCube: null,
         winner: null,
         winningLine: [],
+        moves: [],
+        startedAt: null,
         gameStarted: true,
         gameNumber: state.gameNumber + 1
       };
@@ -98,6 +111,8 @@ export const gameReducer = (state, action) => {
         winner: null,
         winningLine: [],
         invalidMoveMessage: '',
+        moves: [],
+        startedAt: null,
         gameStarted: false
       };
     default:
@@ -114,7 +129,8 @@ const SETTABLE = [
   'winningLine',
   'winCondition',
   'invalidMoveMessage',
-  'gameStarted'
+  'gameStarted',
+  'moves'
 ];
 
 const setterName = (key) => `set${key[0].toUpperCase()}${key.slice(1)}`;
@@ -143,7 +159,7 @@ export const useGameState = (socket) => {
 
   useSocketEvent(socket, 'gameStarted', ({ gameState, serverTime }) => {
     logger.info('useGameState', 'Game started', { currentPlayer: gameState.currentPlayer });
-    dispatch({ type: 'serverStarted', gameState, turnEndsAt: toLocalDeadline(gameState, serverTime) });
+    dispatch({ type: 'serverStarted', gameState, timing: fromServer(gameState, serverTime) });
   });
 
   useSocketEvent(socket, 'gameStateUpdate', ({ gameState, serverTime }) => {
@@ -153,7 +169,7 @@ export const useGameState = (socket) => {
         playersLength: gameState.players?.length
       });
     }
-    dispatch({ type: 'serverUpdate', gameState, turnEndsAt: toLocalDeadline(gameState, serverTime) });
+    dispatch({ type: 'serverUpdate', gameState, timing: fromServer(gameState, serverTime) });
   });
 
   useSocketEvent(socket, 'invalidMove', ({ message }) => {

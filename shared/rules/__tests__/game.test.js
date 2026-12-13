@@ -253,3 +253,18 @@ test('createRematch skips players who left', () => {
   assert.equal(next.players[1].out, true);
   assert.equal(next.currentPlayer, 2);
 });
+
+test('every place and move is recorded in order', () => {
+  let state = newGame(2, { cubesPerPlayer: 1 });
+  state = play(state, place(0, 10, 10), place(1, 10, 11), move(0, [10, 10], [11, 11]));
+  assert.deepEqual(state.moves, [
+    { type: 'place', playerId: 0, row: 10, col: 10 },
+    { type: 'place', playerId: 1, row: 10, col: 11 },
+    { type: 'move', playerId: 0, row: 11, col: 11, fromRow: 10, fromCol: 10 }
+  ]);
+  // Skips and rejected actions add nothing
+  state = play(state, skip(1));
+  assert.equal(state.moves.length, 3);
+  assert.equal(applyAction(state, place(0, 0, 0)).ok, false);
+  assert.deepEqual(createRematch(state, 1).moves, []);
+});

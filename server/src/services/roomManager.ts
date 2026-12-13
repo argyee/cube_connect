@@ -257,7 +257,8 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
         cubesPerPlayer: room.cubesPerPlayer || INITIAL_CUBES,
         winCondition: room.winCondition
       }),
-      turnEndsAt: null
+      turnEndsAt: null,
+      startedAt: Date.now()
     };
     room.gameState = gameState;
     room.started = true;
@@ -273,7 +274,11 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     if (!room?.started || !room.gameState) return { success: false, error: 'Game not started' };
     if (!room.gameState.winner) return { success: false, error: 'The game is still going' };
 
-    const gameState: GameState = { ...createRematch(room.gameState, room.cubesPerPlayer), turnEndsAt: null };
+    const gameState: GameState = {
+      ...createRematch(room.gameState, room.cubesPerPlayer),
+      turnEndsAt: null,
+      startedAt: Date.now()
+    };
     room.gameState = gameState;
     room.rematchVotes = [];
     this.store.save(room);

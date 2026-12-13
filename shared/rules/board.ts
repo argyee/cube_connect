@@ -85,6 +85,25 @@ const withoutCube = (board: Board, key: CubeKey): Board => {
 export const canLiftCube = (board: Board, key: CubeKey): boolean => getConnectedComponents(withoutCube(board, key)).length <= 1;
 
 /**
+ * Every empty square the cube at `key` could be moved to: none if lifting it
+ * would split the group, otherwise each empty square touching another cube.
+ * Used to highlight drop targets; applyAction remains the final check.
+ */
+export const getMoveTargets = (board: Board, key: CubeKey, gridSize: number = GRID_SIZE): Set<CubeKey> => {
+  const targets = new Set<CubeKey>();
+  if (!isOccupied(board, key) || !canLiftCube(board, key)) return targets;
+  const lifted = withoutCube(board, key);
+  for (const cube of Object.keys(lifted)) {
+    const { row, col } = parseCubeKey(cube);
+    for (const p of getAdjacentPositions(row, col)) {
+      const target = getCubeKey(p.row, p.col);
+      if (target !== key && !isOccupied(lifted, target) && isValidPosition(p.row, p.col, gridSize)) targets.add(target);
+    }
+  }
+  return targets;
+};
+
+/**
  * The cubes that would be cut off if the cube at `key` were lifted: every
  * cube outside the largest remaining group. Empty when lifting is allowed.
  */

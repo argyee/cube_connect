@@ -45,6 +45,9 @@ const Game = () => {
     turnTimerEnabled,
     turnTimerSeconds,
     turnEndsAt,
+    moves,
+    setMoves,
+    startedAt,
     sendEmote,
     playerEmotes,
     playerActivity,
@@ -53,7 +56,6 @@ const Game = () => {
 
   const [disconnectedCubes, setDisconnectedCubes] = useState([]);
   const [, setHoveredCube] = useState(null);
-  const [moveHistory, setMoveHistory] = useState([]);
   const [wasConnected, setWasConnected] = useState(isConnected);
   // Set when a game begins on an empty board (not when returning to one in progress)
   const [gameStartTime, setGameStartTime] = useState(() => (Object.keys(board).length === 0 ? Date.now() : null));
@@ -244,7 +246,7 @@ const Game = () => {
   // Local mode: the shared rules decide; this applies the result to the board state
   const applyLocalAction = (action) => {
     const result = applyAction(
-      { board, players, currentPlayer, winCondition, winner, winningLine },
+      { board, players, currentPlayer, winCondition, winner, winningLine, moves },
       { ...action, player: currentPlayer }
     );
     if (!result.ok) {
@@ -256,34 +258,23 @@ const Game = () => {
     setPlayers(next.players);
     setCurrentPlayer(next.currentPlayer);
     setWinningLine(next.winningLine);
+    setMoves(next.moves);
     if (next.winner) setWinner(next.winner);
     return next;
   };
 
-  const handleLocalPlacementPhase = (row, col, key, playerId) => {
-    if (applyLocalAction({ type: 'place', row, col })) {
-      setMoveHistory(prev => [...prev, { playerId, row, col, type: 'place' }]);
-    }
+  const handleLocalPlacementPhase = (row, col) => {
+    applyLocalAction({ type: 'place', row, col });
   };
 
   // Local mode: move a cube from fromKey to (row, col)
   const moveCubeLocal = (fromKey, row, col) => {
     logger.debug('Game', 'Moving cube', { from: fromKey, to: getCubeKey(row, col) });
-    const playerId = players[currentPlayer].id;
     const from = parseCubeKey(fromKey);
     setSelectedCube(null);
     setDisconnectedCubes([]);
 
-    if (applyLocalAction({ type: 'move', from, to: { row, col } })) {
-      setMoveHistory(prev => [...prev, {
-        playerId,
-        row,
-        col,
-        fromRow: from.row,
-        fromCol: from.col,
-        type: 'move'
-      }]);
-    }
+    applyLocalAction({ type: 'move', from, to: { row, col } });
   };
 
   // Show why a cube can't be lifted, highlighting the cubes it would cut off
@@ -386,7 +377,7 @@ const Game = () => {
     setWinner(null);
     setWinningLine([]);
     setInvalidMoveMessage('');
-    setMoveHistory([]);
+    setMoves([]);
     setGameStartTime(Date.now());
   };
 
@@ -395,7 +386,7 @@ const Game = () => {
   };
 
   const handleResetConfirm = () => {
-    setMoveHistory([]);
+    setMoves([]);
 
     // Local games only: online games start over with a rematch vote instead
     if (!isOnlineMode) {
@@ -567,14 +558,14 @@ const Game = () => {
           <div className="space-y-3 sm:space-y-4 flex flex-col">
             <GameInfo
               winCondition={winCondition}
-              gameStartTime={gameStartTime}
+              gameStartTime={isOnlineMode ? startedAt : gameStartTime}
               players={players}
               currentPlayer={currentPlayer}
               debugMode={debugMode}
             />
             <div className="bg-white rounded-lg shadow-lg p-3 sm:p-4 flex-1 overflow-auto min-h-[300px]">
               <h3 className="font-bold text-slate-800 mb-3">Move History</h3>
-              <MoveHistory moves={moveHistory} players={players} />
+              <MoveHistory moves={moves} players={players} />
             </div>
           </div>
         </div>
