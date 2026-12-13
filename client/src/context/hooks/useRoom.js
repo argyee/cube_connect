@@ -21,6 +21,8 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
   const [roomCubesPerPlayer, setRoomCubesPerPlayer] = useState(INITIAL_CUBES);
   const [isOnlineMode, setIsOnlineMode] = useState(false);
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
+  // After a win: who wants to play again, and how many players the vote needs
+  const [rematch, setRematch] = useState({ votes: [], needed: 0 });
 
   // --- Server events ---
 
@@ -63,9 +65,14 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
     setTurnTimerEnabled(enabled);
   });
 
-  useSocketEvent(socket, 'gameStarted', ({ timerEnabled }) => {
+  useSocketEvent(socket, 'gameStarted', ({ timerEnabled, playerSlot: slot }) => {
     if (typeof timerEnabled === 'boolean') setTurnTimerEnabled(timerEnabled);
+    if (typeof slot === 'number') setPlayerSlot(slot);
+    // A new game (first or rematch) starts with no votes
+    setRematch({ votes: [], needed: 0 });
   });
+
+  useSocketEvent(socket, 'rematchVotes', ({ votes, needed }) => setRematch({ votes, needed }));
 
   // --- Joining and leaving ---
 
@@ -202,6 +209,9 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
 
   const skipTurn = () => emitToRoom('skipTurn');
 
+  // After a win: ask for (or take back) a rematch. It starts once everyone agrees.
+  const voteRematch = (vote) => emitToRoom('voteRematch', { vote });
+
   // Only the host can change the timer; the server enforces it too
   const setTimerEnabledOnline = (enabled) => {
     if (playerSlot === 0 && emitToRoom('setTimerEnabled', { enabled })) {
@@ -221,6 +231,9 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
     setIsOnlineMode,
     turnTimerEnabled,
     setTurnTimerEnabled,
+    rematchVotes: rematch.votes,
+    rematchNeeded: rematch.needed,
+    voteRematch,
     createRoom,
     joinRoom,
     reconnectToGame,

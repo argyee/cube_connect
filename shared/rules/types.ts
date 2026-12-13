@@ -32,6 +32,8 @@ export interface GameState {
   winner: Player | null;
   winningLine: CubeKey[];
   gridSize?: number;
+  /** Who took the first turn; a rematch starts with the next player. */
+  firstPlayer?: number;
   /** Online games only: turn deadline on the server clock (ms), or null. */
   turnEndsAt?: number | null;
 }

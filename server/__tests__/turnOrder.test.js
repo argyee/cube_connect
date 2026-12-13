@@ -40,7 +40,10 @@ const resetState = () => roomManager.reset();
 const startGame = (count, io = makeIo()) => {
   const sockets = Array.from({ length: count }, (_, i) => makeSocket(`p${i}`));
   const room = roomManager.createRoom(4, count, 14);
-  sockets.forEach((s, i) => roomManager.joinRoom(room.code, s.id, `P${i + 1}`));
+  sockets.forEach((s, i) => {
+    roomManager.joinRoom(room.code, s.id, `P${i + 1}`);
+    roomManager.setPlayerReady(room.code, i);
+  });
   handleStartGame(sockets[0], io, { roomCode: room.code });
   return { sockets, roomCode: room.code, io, room: roomManager.getRoom(room.code) };
 };

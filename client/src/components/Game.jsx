@@ -397,10 +397,9 @@ const Game = () => {
   const handleResetConfirm = () => {
     setMoveHistory([]);
 
-    if (isOnlineMode) {
-      leaveRoom(); // In online mode, leaving returns to lobby
-    } else {
-      // Local game: Reset board but stay in game (don't go to start screen)
+    // Local games only: online games start over with a rematch vote instead
+    if (!isOnlineMode) {
+      // Reset the board but stay in the game (don't go to the start screen)
       setBoard({});
       setCurrentPlayer(0);
       // Give back every cube: the ones still in hand plus the ones on the board

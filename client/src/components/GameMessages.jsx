@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
+import RematchPanel from './RematchPanel';
 
 const GameMessages = ({
   invalidMoveMessage,
@@ -15,6 +16,7 @@ const GameMessages = ({
         <div className="text-xl sm:text-2xl font-bold" style={{ color: winner.color }}>
           {winner.name} Wins! 🎉
         </div>
+        {isOnlineMode && <RematchPanel />}
       </div>
     );
   }

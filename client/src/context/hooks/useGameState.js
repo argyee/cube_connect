@@ -16,7 +16,10 @@ export const initialGameState = {
   invalidMoveMessage: '',
   gameStarted: false,
   // Online games: the turn deadline on this device's clock, or null
-  turnEndsAt: null
+  turnEndsAt: null,
+  // Goes up with every game started (first game, rematch, restore), so views
+  // that keep per-game state (move history, clock) can start fresh
+  gameNumber: 0
 };
 
 // A turn deadline on the server clock, converted to this device's clock
@@ -52,7 +55,8 @@ export const gameReducer = (state, action) => {
         winner: null,
         winningLine: [],
         selectedCube: null,
-        turnEndsAt
+        turnEndsAt,
+        gameNumber: state.gameNumber + 1
       };
     }
     case 'serverUpdate': {
@@ -80,7 +84,8 @@ export const gameReducer = (state, action) => {
         selectedCube: null,
         winner: null,
         winningLine: [],
-        gameStarted: true
+        gameStarted: true,
+        gameNumber: state.gameNumber + 1
       };
     }
     case 'reset':

@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { customAlphabet } from 'nanoid';
 import { hexadecimalUppercase } from 'nanoid-dictionary';
 import logger from '../utils/logger.ts';
-import { createGame, type GameState } from '../../../shared/rules/index.ts';
+import { createGame, createRematch, type GameState } from '../../../shared/rules/index.ts';
 import { MIN_PLAYERS, MAX_PLAYERS } from '../../../shared/protocol/limits.ts';
 import { InMemoryRoomStore, type RoomStore } from './roomStore.ts';
 import { scheduler as defaultScheduler, type Scheduler } from './scheduler.ts';
@@ -76,7 +76,8 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
       started: false,
       timerEnabled: false,
       createdAt: Date.now(),
-      disconnected: {}
+      disconnected: {},
+      rematchVotes: []
     };
     this.store.save(room);
     logger.info(`Created room ${room.code} (win=${winCondition}, maxPlayers=${room.maxPlayers})`);
@@ -263,6 +264,21 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     this.store.save(room);
 
     logger.info(`Game started in room ${roomCode}`);
+    return { success: true, gameState };
+  }
+
+  /** Same room, same players: a fresh board, and the next player goes first. */
+  startRematch(roomCode: string): StartResult {
+    const room = this.store.get(roomCode);
+    if (!room?.started || !room.gameState) return { success: false, error: 'Game not started' };
+    if (!room.gameState.winner) return { success: false, error: 'The game is still going' };
+
+    const gameState: GameState = { ...createRematch(room.gameState, room.cubesPerPlayer), turnEndsAt: null };
+    room.gameState = gameState;
+    room.rematchVotes = [];
+    this.store.save(room);
+
+    logger.info(`Rematch started in room ${roomCode}, player ${gameState.currentPlayer} first`);
     return { success: true, gameState };
   }
 

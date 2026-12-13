@@ -34,6 +34,8 @@ export interface Room {
   createdAt: number;
   /** Keyed by slot. Players here keep their slot until their grace period ends. */
   disconnected: Record<number, DisconnectedPlayer>;
+  /** After a win: slots of the players who want to play again. */
+  rematchVotes: number[];
 }
 
 type Ack = (error: string | null, data?: { playerSlot: number }) => void;
@@ -74,6 +76,7 @@ export interface ServerToClientEvents {
   invalidMove: (payload: Rejection) => void;
   error: (payload: Rejection) => void;
   playerCursorMove: (payload: { playerId: number; row: number; col: number }) => void;
+  rematchVotes: (payload: { votes: number[]; needed: number }) => void;
   playerEmote: (payload: { playerId: number; emote: Emote; playerName: string | undefined; timestamp: number }) => void;
 }
 
