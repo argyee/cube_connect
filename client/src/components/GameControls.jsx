@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { RotateCw, Eye, EyeOff, Timer, MousePointer, Settings } from 'lucide-react';
+import { RotateCw, Eye, EyeOff, Timer, MousePointer, Settings, HelpCircle } from 'lucide-react';
 import { useGame } from '../context/useGame';
+import HowToPlay from './HowToPlay';
 
 const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnlineMode }) => {
   const {
@@ -15,6 +16,7 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
   } = useGame();
 
   const [showSettings, setShowSettings] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   // Only allow timer control for host (slot 0) in online mode
   const isHost = playerSlot === 0;
@@ -49,6 +51,17 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
           Leave Game
         </button>
       )}
+
+      <button
+        onClick={() => setShowRules(true)}
+        className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm"
+        title="How to play"
+        aria-label="How to play"
+      >
+        <HelpCircle size={16} />
+        <span className="hidden sm:inline">Rules</span>
+      </button>
+      {showRules && <HowToPlay onClose={() => setShowRules(false)} />}
 
       {/* Settings Toggle */}
       <div className="relative">

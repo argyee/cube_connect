@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/useGame';
-import { Users, Copy, CheckCircle, Settings } from 'lucide-react';
+import { Users, Copy, CheckCircle, Settings, HelpCircle } from 'lucide-react';
+import HowToPlay, { shouldShowRulesOnFirstVisit } from './HowToPlay';
 import { PLAYER_COLORS, MIN_PLAYERS } from '../utils/constants';
 
 const Lobby = () => {
   const navigate = useNavigate();
+  // Invited friends often land here first: show them the rules once
+  const [showRules, setShowRules] = useState(shouldShowRulesOnFirstVisit);
   const {
     roomCode,
     roomPlayers,
@@ -240,8 +243,16 @@ const Lobby = () => {
         <div className="mt-3 sm:mt-4 p-3 sm:p-4 bg-slate-50 rounded-lg text-xs text-slate-600">
           <p className="font-semibold mb-1">Tip:</p>
           <p>Share the room code with your friends to invite them to play!</p>
+          <button
+            onClick={() => setShowRules(true)}
+            className="mt-2 flex items-center gap-1 font-medium text-blue-700 hover:text-blue-900"
+          >
+            <HelpCircle size={14} aria-hidden="true" />
+            How to play
+          </button>
         </div>
       </div>
+      {showRules && <HowToPlay onClose={() => setShowRules(false)} />}
     </div>
   );
 };
