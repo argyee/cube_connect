@@ -1,19 +1,17 @@
 import React from 'react';
 
-/**
- * The Cube Connect lockup: the emblem cube resting on its own shadow, with the
- * chunky wordmark underneath. Used on the home screen.
- */
-const BrandLogo = ({ animated = true }) => (
-  <div className={`cc-logo ${animated ? 'cc-logo--animated' : ''}`}>
-    <div className="cc-logo__mark" aria-hidden="true">
-      <img src="/logo-cube.png" alt="" className="cc-logo__cube" width="384" height="384" />
-      <span className="cc-logo__shadow" />
+/** The Cube Connect crest: the emblem cube over the gold title. */
+const BrandLogo = ({ as: Heading = 'h1' }) => (
+  <div className="cc-crest">
+    <div className="cc-enter">
+      <img src="/logo-cube.png" alt="" aria-hidden="true" className="cc-crest__cube" width="384" height="384" />
     </div>
-    <h1 className="cc-logo__word">
-      <span className="cc-logo__cube-word">Cube</span>{' '}
-      <span className="cc-logo__connect-word">Connect</span>
-    </h1>
+    <div className="cc-enter" style={{ '--i': 1 }}>
+      <Heading className="cc-crest__title">Cube Connect</Heading>
+    </div>
+    <div className="cc-rule cc-enter" style={{ '--i': 2 }} aria-hidden="true">
+      <span className="cc-rule__gem" />
+    </div>
   </div>
 );
 
