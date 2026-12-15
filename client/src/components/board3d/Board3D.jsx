@@ -93,7 +93,7 @@ const Board3D = ({
         </button>
       </div>
 
-      <div style={{ height: 'clamp(340px, 72svh, 860px)' }}>
+      <div style={{ height: 'clamp(340px, min(72svh, 130vw), 860px)' }}>
         <Canvas
           frameloop="demand"
           shadows
@@ -230,6 +230,7 @@ const Scene = ({
 }) => {
   const { gl } = useThree();
   const [hoverKey, setHoverKey] = useState(null);
+  const reportedKey = useRef(null); // last square sent to onCubeHover
   const boardTexture = useMemo(() => makeBoardTexture(GRID_SIZE), []);
   useEffect(() => () => boardTexture.dispose(), [boardTexture]);
 
@@ -254,13 +255,17 @@ const Scene = ({
   const winningSet = useMemo(() => new Set(winningLine), [winningLine]);
   const disconnectedSet = useMemo(() => new Set(disconnectedCubes), [disconnectedCubes]);
 
-  const hoverCell = (key) => {
-    if (key === hoverKey) return;
-    setHoverKey(key);
-    gl.domElement.style.cursor = key ? 'pointer' : '';
-    if (key) onCubeHover && onCubeHover(key);
+  // A finger leaves no hover, so only a mouse or pen gets the hover square
+  const hoverCell = (key, pointerType) => {
+    const shown = pointerType === 'touch' ? null : key;
+    if (key && key !== reportedKey.current) onCubeHover && onCubeHover(key);
+    reportedKey.current = key;
+    if (shown === hoverKey) return;
+    setHoverKey(shown);
+    gl.domElement.style.cursor = shown ? 'pointer' : '';
   };
   const leaveBoard = () => {
+    reportedKey.current = null;
     setHoverKey(null);
     gl.domElement.style.cursor = '';
     onCubeLeave && onCubeLeave();
@@ -303,7 +308,7 @@ const Scene = ({
         onPointerMove={(e) => {
           e.stopPropagation();
           const cell = worldToCell(e.point.x, e.point.z);
-          hoverCell(cell ? getCubeKey(cell.row, cell.col) : null);
+          hoverCell(cell ? getCubeKey(cell.row, cell.col) : null, e.pointerType);
         }}
         onPointerOut={leaveBoard}
         onClick={(e) => {
@@ -335,7 +340,7 @@ const Scene = ({
                   : selectedCube === key ? 'selected'
                     : null
             }
-            onPointerMove={(e) => { e.stopPropagation(); hoverCell(key); }}
+            onPointerMove={(e) => { e.stopPropagation(); hoverCell(key, e.pointerType); }}
             onClick={(e) => clickCell(e, row, col)}
           />
         );
@@ -397,7 +402,7 @@ const DAMPING = 15;
 const DROP_HEIGHT = 6;
 
 const GLOW = {
-  selected: { color: '#facc15', base: 0.35, pulse: 0 },
+  selected: { color: '#facc15', base: 0.12, pulse: 0.08 },
   winning: { color: '#ffffff', base: 0.15, pulse: 0.3 },
   disconnected: { color: '#facc15', base: 0.3, pulse: 0.3 }
 };

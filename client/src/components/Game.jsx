@@ -564,7 +564,7 @@ const Game = () => {
             >
               <Suspense
                 fallback={
-                  <div className="bg-slate-700 rounded-lg shadow-lg flex items-center justify-center text-slate-200 text-sm" style={{ height: 'clamp(340px, 72svh, 860px)' }}>
+                  <div className="bg-slate-700 rounded-lg shadow-lg flex items-center justify-center text-slate-200 text-sm" style={{ height: 'clamp(340px, min(72svh, 130vw), 860px)' }}>
                     Loading the 3D board…
                   </div>
                 }
