@@ -4,7 +4,9 @@ import { useGame } from '../context/useGame';
 import { WIN_CONDITIONS, MIN_PLAYERS, MAX_PLAYERS, RECOMMENDED_CUBES } from '../utils/constants';
 import PlayerSetup from '../components/PlayerSetup';
 import HowToPlay, { shouldShowRulesOnFirstVisit } from '../components/HowToPlay';
-import { Users, Box, HelpCircle } from 'lucide-react';
+import { Users, Box, HelpCircle, Globe, LogIn, RotateCcw, ChevronRight } from 'lucide-react';
+import BrandLogo from '../components/BrandLogo';
+import HomeBackdrop from '../components/HomeBackdrop';
 import { loadRoomSession, clearRoomSession } from '../utils/sessionStorage';
 import logger from '../utils/logger';
 import { toast } from 'react-toastify';
@@ -200,60 +202,79 @@ const HomePage = () => {
   }
 
   if (mode === 'menu') {
+    const menuItems = [
+      {
+        key: 'local',
+        label: 'Play Locally',
+        icon: Users,
+        tone: 'blue',
+        onClick: () => setMode('local-setup'),
+        ariaLabel: 'Play a game locally on this device'
+      },
+      {
+        key: 'create',
+        label: 'Create Online Room',
+        icon: Globe,
+        tone: 'green',
+        onClick: () => setMode('online-setup'),
+        ariaLabel: 'Create a multiplayer online room'
+      },
+      {
+        key: 'join',
+        label: 'Join Room',
+        icon: LogIn,
+        tone: 'purple',
+        onClick: () => setMode('join-setup'),
+        ariaLabel: 'Join an existing multiplayer online room'
+      }
+    ];
+    if (savedRoomSession) {
+      menuItems.push({
+        key: 'rejoin',
+        label: isConnecting ? 'Rejoining...' : `Rejoin Last Room (${savedRoomSession.roomCode})`,
+        icon: RotateCcw,
+        tone: 'amber',
+        onClick: handleRejoinRoom,
+        disabled: isConnecting,
+        ariaLabel: `Rejoin previously played room ${savedRoomSession.roomCode}`
+      });
+    }
+
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-4" role="main">
-        <div className="bg-white rounded-lg shadow-2xl p-8 max-w-md w-full">
-          <div className="flex justify-center -mb-4">
-            <img src="/favicon.png" alt="Cube Connect" className="w-40 h-40" />
-          </div>
-          <h1 className="text-3xl font-bold text-center mb-2 text-slate-800">
-            Cube Connect
-          </h1>
-          <p className="text-slate-600 mb-6 text-center text-sm">
-            A strategic game for 2-6 players.
+      <div className="cc-home flex items-center justify-center px-5 py-10" role="main">
+        <HomeBackdrop />
+        <div className="w-full max-w-sm">
+          <BrandLogo />
+          <p className="cc-rise mt-4 text-center text-lg font-medium" style={{ color: 'var(--cc-ink-soft)', '--i': 0 }}>
+            A strategic game for 2–6 players.
           </p>
 
-          <div className="space-y-3 mb-6">
-            <button
-              onClick={() => setMode('local-setup')}
-              className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-blue-500 hover:bg-blue-700 text-white border-2 border-blue-700 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-              aria-label="Play a game locally on this device"
-            >
-              Play Locally
-            </button>
-            <button
-              onClick={() => setMode('online-setup')}
-              className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-green-500 hover:bg-green-700 text-white border-2 border-green-700 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-              aria-label="Create a multiplayer online room"
-            >
-              Create Online Room
-            </button>
-            <button
-              onClick={() => setMode('join-setup')}
-              className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-purple-500 hover:bg-purple-700 text-white border-2 border-purple-700 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-              aria-label="Join an existing multiplayer online room"
-            >
-              Join Room
-            </button>
-            {savedRoomSession && (
+          <nav className="mt-8 flex flex-col gap-4" aria-label="Main menu">
+            {menuItems.map(({ key, label, icon: Icon, tone, onClick, disabled, ariaLabel }, i) => (
               <button
-                onClick={handleRejoinRoom}
-                disabled={isConnecting}
-                className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-amber-400 hover:bg-amber-500 text-white border-2 border-amber-500 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-                aria-label={`Rejoin previously played room ${savedRoomSession.roomCode}`}
+                key={key}
+                type="button"
+                onClick={onClick}
+                disabled={disabled}
+                className={`cc-btn cc-btn--${tone} cc-rise`}
+                style={{ '--i': i + 1 }}
+                aria-label={ariaLabel}
               >
-                {isConnecting ? 'Rejoining...' : `Rejoin Last Room (${savedRoomSession.roomCode})`}
+                <span className="cc-btn__icon" aria-hidden="true">
+                  <Icon size={22} strokeWidth={2.5} />
+                </span>
+                <span className="cc-btn__label">{label}</span>
+                <ChevronRight className="cc-btn__chevron" size={22} strokeWidth={2.75} aria-hidden="true" />
               </button>
-            )}
-          </div>
+            ))}
+          </nav>
 
-          <button
-            onClick={() => setShowRules(true)}
-            className="w-full flex items-center justify-center gap-2 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-colors"
-          >
-            <HelpCircle size={16} aria-hidden="true" />
-            How to play
-          </button>
+          <div className="cc-rise mt-7 flex justify-center" style={{ '--i': menuItems.length + 1 }}>
+            <button type="button" onClick={() => setShowRules(true)} className="cc-link">
+              <HelpCircle size={18} strokeWidth={2.25} aria-hidden="true" />
+              How to play
+            </button>
+          </div>
         </div>
         {showRules && <HowToPlay onClose={() => setShowRules(false)} />}
       </div>

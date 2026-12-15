@@ -299,3 +299,283 @@ body {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Home screen: board-table backdrop, logo lockup and chunky buttons   */
+/* ------------------------------------------------------------------ */
+
+@font-face {
+  font-family: "Lilita One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/lilita-one-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lilita One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/lilita-one-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Fredoka";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/fredoka-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fredoka";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/fredoka-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+.cc-home {
+  --cc-table: #14122e;
+  --cc-table-deep: #0c0a1f;
+  --cc-ink-soft: #c4c0ec;
+  --cc-gold: #fcd34d;
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 40%, var(--cc-table) 0%, var(--cc-table-deep) 100%);
+  font-family: "Fredoka", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.cc-home ::selection {
+  background: var(--cc-gold);
+  color: #1b1640;
+}
+
+/* Board backdrop */
+.cc-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.cc-backdrop__board {
+  width: 100%;
+  height: 100%;
+  opacity: 0.45;
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 35%, transparent 100%);
+}
+.cc-backdrop__cell {
+  fill: none;
+  stroke: rgba(196, 192, 236, 0.09);
+  stroke-width: 1.5;
+}
+.cc-backdrop__glow {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: min(720px, 140vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.28) 0%, rgba(99, 102, 241, 0) 65%);
+}
+
+/* Logo lockup */
+.cc-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.cc-logo__mark {
+  position: relative;
+  width: clamp(120px, 34vw, 168px);
+  aspect-ratio: 1;
+}
+.cc-logo__cube {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 10px 18px rgba(8, 6, 24, 0.55));
+}
+.cc-logo__shadow {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -6%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+.cc-logo__word {
+  margin-top: 0.75rem;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: clamp(2.6rem, 11vw, 3.75rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: #fff;
+  text-shadow:
+    0 3px 0 #3b3394,
+    0 6px 0 #25206a,
+    0 14px 22px rgba(4, 3, 16, 0.6);
+}
+.cc-logo__connect-word {
+  color: var(--cc-gold);
+}
+
+/* Menu buttons: chunky and pressable, like a game piece */
+.cc-btn {
+  --face: #3b82f6;
+  --face-top: #60a5fa;
+  --edge: #1e40af;
+  --lift: 6px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.75rem 1rem 0.75rem 0.75rem;
+  border-radius: 1.125rem;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  text-align: left;
+  color: #fff;
+  background: linear-gradient(180deg, var(--face-top) 0%, var(--face) 55%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.28),
+    0 var(--lift) 0 var(--edge),
+    0 calc(var(--lift) + 8px) 22px -6px rgba(4, 3, 16, 0.7);
+  transform: translateY(0);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 160ms ease-out;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cc-btn:hover:not(:disabled) {
+  --lift: 8px;
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+.cc-btn:active:not(:disabled) {
+  --lift: 1px;
+  transform: translateY(5px);
+  transition-duration: 60ms;
+}
+.cc-btn:focus-visible {
+  outline: 3px solid var(--cc-gold);
+  outline-offset: 4px;
+}
+.cc-btn:disabled {
+  cursor: progress;
+  filter: saturate(0.6) brightness(0.9);
+}
+.cc-btn__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+}
+.cc-btn__label {
+  flex: 1;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+.cc-btn__chevron {
+  flex-shrink: 0;
+  opacity: 0.75;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cc-btn:hover:not(:disabled) .cc-btn__chevron {
+  transform: translateX(3px);
+}
+
+.cc-btn--blue   { --face: #2f6fe4; --face-top: #5b9bf8; --edge: #1d3f9e; }
+.cc-btn--green  { --face: #15924a; --face-top: #2cc067; --edge: #0d5c2f; }
+.cc-btn--purple { --face: #7c4ae8; --face-top: #a17bf7; --edge: #4c2a9e; }
+.cc-btn--amber  { --face: #f5a524; --face-top: #fcc75a; --edge: #a7620a; color: #3a2100; }
+.cc-btn--amber .cc-btn__label { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3); }
+.cc-btn--amber .cc-btn__icon { background: rgba(58, 33, 0, 0.12); }
+
+.cc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--cc-ink-soft);
+  transition: color 160ms ease-out, background-color 160ms ease-out;
+}
+.cc-link:hover {
+  color: #fff;
+  background: rgba(196, 192, 236, 0.1);
+}
+.cc-link:focus-visible {
+  outline: 3px solid var(--cc-gold);
+  outline-offset: 2px;
+}
+
+/* The one entrance: the cube drops onto the table, the menu follows */
+.cc-logo--animated .cc-logo__mark {
+  animation: cc-drop 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cc-logo--animated .cc-logo__cube {
+  animation: cc-bob 4.5s ease-in-out 900ms infinite;
+}
+.cc-logo--animated .cc-logo__shadow {
+  animation: cc-shadow 4.5s ease-in-out 900ms infinite;
+}
+.cc-logo--animated .cc-logo__word {
+  animation: cc-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+.cc-rise {
+  animation: cc-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(280ms + var(--i, 0) * 60ms);
+}
+
+@keyframes cc-drop {
+  from { opacity: 0; transform: translateY(-48px) rotate(-10deg) scale(0.85); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes cc-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-7px) rotate(1.5deg); }
+}
+@keyframes cc-shadow {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(0.86); opacity: 0.7; }
+}
+@keyframes cc-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-logo--animated .cc-logo__mark,
+  .cc-logo--animated .cc-logo__cube,
+  .cc-logo--animated .cc-logo__shadow,
+  .cc-logo--animated .cc-logo__word,
+  .cc-rise {
+    animation: none;
+  }
+  .cc-btn,
+  .cc-btn__chevron {
+    transition: none;
+  }
+}
