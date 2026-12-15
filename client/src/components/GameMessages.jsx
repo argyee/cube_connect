@@ -34,7 +34,7 @@ const GameMessages = ({
     return (
       <div className="mt-2 sm:mt-3 flex items-center gap-2 text-slate-600 bg-slate-100 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
         <AlertCircle size={16} className="flex-shrink-0" />
-        <span>Waiting for other player...</span>
+        <span>Waiting for other player... Tap a square to ping it.</span>
       </div>
     );
   }

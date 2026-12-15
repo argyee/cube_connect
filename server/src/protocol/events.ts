@@ -14,7 +14,8 @@ import {
   MAX_WIN_CONDITION,
   MAX_NAME_LENGTH,
   ROOM_CODE_PATTERN,
-  EMOTES
+  EMOTES,
+  PRESENCE_KINDS
 } from '../../../shared/protocol/limits.ts';
 
 const roomCode = z.string().regex(ROOM_CODE_PATTERN, 'Invalid room code');
@@ -57,7 +58,14 @@ export const clientEvents = {
     row: z.number().int().min(0).max(99),
     col: z.number().int().min(0).max(99)
   }),
-  sendEmote: z.object({ roomCode, emote: z.enum(EMOTES) })
+  sendEmote: z.object({ roomCode, emote: z.enum(EMOTES) }),
+  // A null square clears a selection or drag
+  presence: z.object({
+    roomCode,
+    kind: z.enum(PRESENCE_KINDS),
+    row: z.number().int().min(0).max(99).nullable(),
+    col: z.number().int().min(0).max(99).nullable()
+  })
 } as const;
 
 export type ClientEventName = keyof typeof clientEvents;

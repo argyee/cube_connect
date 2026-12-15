@@ -5,7 +5,7 @@
  */
 import type { Server, Socket } from 'socket.io';
 import type { GameState } from '../../shared/rules/index.ts';
-import type { Emote } from '../../shared/protocol/limits.ts';
+import type { Emote, PresenceKind } from '../../shared/protocol/limits.ts';
 import type { ClientEventName, ClientEventInput } from './protocol/events.ts';
 
 export interface RoomPlayer {
@@ -76,6 +76,7 @@ export interface ServerToClientEvents {
   invalidMove: (payload: Rejection) => void;
   error: (payload: Rejection) => void;
   playerCursorMove: (payload: { playerId: number; row: number; col: number }) => void;
+  playerPresence: (payload: { playerId: number; kind: PresenceKind; row: number | null; col: number | null }) => void;
   rematchVotes: (payload: { votes: number[]; needed: number }) => void;
   playerEmote: (payload: { playerId: number; emote: Emote; playerName: string | undefined; timestamp: number }) => void;
 }

@@ -51,7 +51,12 @@ const Game = () => {
     sendEmote,
     playerEmotes,
     playerActivity,
-    isConnected
+    isConnected,
+    playerPresence,
+    pings,
+    sendPresence,
+    sendPing,
+    clearPresence
   } = useGame();
 
   const [disconnectedCubes, setDisconnectedCubes] = useState([]);
@@ -149,6 +154,26 @@ const Game = () => {
     // DON'T reset to null when over becomes null - we need to keep the last valid value
   }, [over]);
 
+  // Share which cube you picked up (tap or drag), in grid squares, so phone
+  // players' intent shows up for everyone without a hovering cursor
+  const heldCube = draggingCubeKey || selectedCube;
+  useEffect(() => {
+    if (!isOnlineMode) return;
+    sendPresence('select', heldCube ? parseCubeKey(heldCube) : null);
+  }, [isOnlineMode, heldCube, sendPresence]);
+
+  // While dragging, share the square the cube is over so others see a ghost there
+  const dragOverKey = active?.data?.current?.type === 'cube' && over?.data?.current?.type === 'cell' ? over.id : null;
+  useEffect(() => {
+    if (!isOnlineMode) return;
+    sendPresence('drag', dragOverKey ? parseCubeKey(dragOverKey) : null);
+  }, [isOnlineMode, dragOverKey, sendPresence]);
+
+  // A new turn starts clean: nobody is holding a cube any more
+  useEffect(() => {
+    clearPresence();
+  }, [currentPlayer, clearPresence]);
+
   const isMovementPhase = () => players[currentPlayer].cubesLeft === 0;
   const isYourTurn = !isOnlineMode || currentPlayer === playerSlot;
 
@@ -193,8 +218,12 @@ const Game = () => {
   });
 
   const handleCellClick = (row, col) => {
+    // Online, a tap while it isn't your turn pings that square for everyone
+    if (isOnlineMode && (!isYourTurn || winner)) {
+      sendPing(row, col, playerSlot);
+      return;
+    }
     if (winner) return;
-    if (isOnlineMode && !isYourTurn) return;
 
     const key = getCubeKey(row, col);
     const playerId = players[currentPlayer].id;
@@ -565,6 +594,8 @@ const Game = () => {
             activeDragCube={draggingCubeKey}
             dragEnabled={!winner && isYourTurn && isMovementPhase()}
             onCellSizeChange={setCellPx}
+            playerPresence={isOnlineMode ? playerPresence : {}}
+            pings={isOnlineMode ? pings : []}
           />
 
           <div className="space-y-3 sm:space-y-4 flex flex-col">

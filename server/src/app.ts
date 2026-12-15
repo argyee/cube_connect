@@ -26,6 +26,7 @@ import {
   handlePlayerRemoved,
   handleCursorMove,
   handleSendEmote,
+  handlePresence,
   handleVoteRematch
 } from './controllers/gameController.ts';
 import { registerHandlers, type SocketLike } from './protocol/registerHandlers.ts';
@@ -106,7 +107,8 @@ export const createGameServer = () => {
 
       // Presence
       cursorMove: { category: 'cursor', silentWhenLimited: true, handler: (data) => handleCursorMove(socket, data) },
-      sendEmote: { category: 'emote', handler: (data) => handleSendEmote(socket, io, data) }
+      sendEmote: { category: 'emote', handler: (data) => handleSendEmote(socket, io, data) },
+      presence: { category: 'presence', silentWhenLimited: true, handler: (data) => handlePresence(socket, data) }
     }, logger);
 
     socket.on('disconnect', () => {
