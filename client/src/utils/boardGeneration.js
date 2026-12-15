@@ -39,7 +39,7 @@ const wouldCreateWin = (row, col, playerId, testBoard, winCondition) => {
  * @param {number} winCondition - The win condition (4, 5, or 6)
  * @returns {Object} - Object with board and updated player states
  */
-export const generateRandomBoard = (winCondition, players = [], cubesPerPlayerOverride = null) => {
+export const generateRandomBoard = (winCondition, players = [], cubesPerPlayerOverride = null, gridSize = GRID_SIZE) => {
   try {
     const activePlayers = (players && players.length > 0 ? players : generatePlayers(3, [], INITIAL_CUBES)).map(p => ({ ...p }));
     const newBoard = {};
@@ -56,8 +56,8 @@ export const generateRandomBoard = (winCondition, players = [], cubesPerPlayerOv
     });
 
     const totalTarget = Object.values(targetPerPlayer).reduce((sum, val) => sum + val, 0);
-    const centerRow = Math.floor(GRID_SIZE / 2);
-    const centerCol = Math.floor(GRID_SIZE / 2);
+    const centerRow = Math.floor(gridSize / 2);
+    const centerCol = Math.floor(gridSize / 2);
 
     // Place the first cube at center for player 0
     const firstKey = getCubeKey(centerRow, centerCol);
@@ -90,7 +90,7 @@ export const generateRandomBoard = (winCondition, players = [], cubesPerPlayerOv
         const adjacent = getAdjacentPositions(r, c);
 
         adjacent.forEach(pos => {
-          if (isValidPosition(pos.row, pos.col, GRID_SIZE)) {
+          if (isValidPosition(pos.row, pos.col, gridSize)) {
             const key = getCubeKey(pos.row, pos.col);
             if (newBoard[key] === undefined && !candidates.includes(key)) {
               candidates.push(key);

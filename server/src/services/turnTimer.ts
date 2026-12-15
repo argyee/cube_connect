@@ -4,9 +4,11 @@
  * server skips the turn itself, so a player who walks away can't stall the game.
  */
 import { scheduler as defaultScheduler, type Scheduler } from './scheduler.ts';
+import { getGameMode, DEFAULT_TURN_SECONDS } from '../../../shared/rules/index.ts';
 import type { Room } from '../types.ts';
 
-export const TURN_SECONDS = 60;
+/** Classic's turn length; Quick and Blitz are shorter (see shared/rules/modes.ts). */
+export const TURN_SECONDS = DEFAULT_TURN_SECONDS;
 
 const turnKey = (roomCode: string) => `turn:${roomCode}`;
 
@@ -33,7 +35,7 @@ export const restartTurnTimer = (
     return;
   }
 
-  const durationMs = TURN_SECONDS * 1000;
+  const durationMs = getGameMode(room.mode).turnSeconds * 1000;
   gameState.turnEndsAt = now + durationMs;
   scheduler.schedule(turnKey(room.code), durationMs, () => onExpire(room.code));
 };

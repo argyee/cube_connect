@@ -51,7 +51,8 @@ const TurnTimer = ({
   if (!isActive) return null;
 
   const percentage = Math.min(100, (timeLeft / timerSeconds) * 100);
-  const isLowTime = timeLeft <= 10;
+  // The last third of a short turn, or the last 10 seconds of a long one
+  const isLowTime = timeLeft <= Math.min(10, Math.ceil(timerSeconds / 3));
   const player = players[currentPlayer];
 
   return (

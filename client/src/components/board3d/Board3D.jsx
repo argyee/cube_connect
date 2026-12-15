@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -30,6 +30,9 @@ import {
 const CLICK_SLOP = 10; // px
 const CURSOR_TTL = 3000; // ms, same as the 2D board
 
+// Squares per side, for everything inside the canvas (smaller in Quick and Blitz)
+const GridSizeContext = createContext(GRID_SIZE);
+
 const Board3D = ({
   board,
   selectedCube,
@@ -41,19 +44,20 @@ const Board3D = ({
   players,
   playerCursors = {},
   currentPlayerSlot,
-  dragEnabled = true
+  dragEnabled = true,
+  gridSize = GRID_SIZE
 }) => {
   const [recenterToken, setRecenterToken] = useState(0);
 
   // Squares the selected cube can move to
   const movingCube = dragEnabled ? selectedCube : null;
   const moveTargets = useMemo(
-    () => (movingCube ? getMoveTargets(board, movingCube, GRID_SIZE) : new Set()),
-    [board, movingCube]
+    () => (movingCube ? getMoveTargets(board, movingCube, gridSize) : new Set()),
+    [board, movingCube, gridSize]
   );
 
   // Frame the area around the cubes, like the phone view of the 2D board
-  const focusWindow = useMemo(() => getFocusWindow(board, GRID_SIZE), [board]);
+  const focusWindow = useMemo(() => getFocusWindow(board, gridSize), [board, gridSize]);
   const focusRef = useRef(focusWindow);
   focusRef.current = focusWindow;
 
@@ -102,6 +106,7 @@ const Board3D = ({
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
           aria-label="Game board in 3D"
         >
+          <GridSizeContext.Provider value={gridSize}>
           <Scene
             board={board}
             players={players}
@@ -115,6 +120,7 @@ const Board3D = ({
             onCubeLeave={onCubeLeave}
           />
           <CameraRig focusRef={focusRef} recenterToken={recenterToken} />
+          </GridSizeContext.Provider>
         </Canvas>
       </div>
     </div>
@@ -133,9 +139,10 @@ const CameraRig = ({ focusRef, recenterToken }) => {
   const { camera, gl, invalidate, size } = useThree();
   const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
   const flight = useRef(null);
+  const gridSize = useContext(GridSizeContext);
 
   useEffect(() => {
-    const half = GRID_SIZE / 2;
+    const half = gridSize / 2;
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
     controls.minPolarAngle = MIN_POLAR;
@@ -161,14 +168,14 @@ const CameraRig = ({ focusRef, recenterToken }) => {
       controls.removeEventListener('start', onStart);
       controls.dispose();
     };
-  }, [controls, invalidate]);
+  }, [controls, invalidate, gridSize]);
 
   // Fly to frame the cubes on mount and whenever Recenter is pressed
   const aspect = size.width / Math.max(1, size.height);
   const firstFrame = useRef(true);
   useEffect(() => {
     const win = focusRef.current;
-    const [cx, cz] = cellToWorld((win.top + win.bottom) / 2, (win.left + win.right) / 2);
+    const [cx, cz] = cellToWorld((win.top + win.bottom) / 2, (win.left + win.right) / 2, gridSize);
     const spanW = win.right - win.left + 2;
     const spanH = win.bottom - win.top + 2;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
@@ -231,7 +238,8 @@ const Scene = ({
   const { gl } = useThree();
   const [hoverKey, setHoverKey] = useState(null);
   const reportedKey = useRef(null); // last square sent to onCubeHover
-  const boardTexture = useMemo(() => makeBoardTexture(GRID_SIZE), []);
+  const gridSize = useContext(GridSizeContext);
+  const boardTexture = useMemo(() => makeBoardTexture(gridSize), [gridSize]);
   useEffect(() => () => boardTexture.dispose(), [boardTexture]);
 
   // Animate new and moved cubes: a moved cube slides from its old square, a
@@ -276,7 +284,7 @@ const Scene = ({
     onCellClick(row, col);
   };
 
-  const half = GRID_SIZE / 2;
+  const half = gridSize / 2;
 
   return (
     <>
@@ -298,7 +306,7 @@ const Scene = ({
 
       {/* Board slab, with the grid and labels painted on top */}
       <mesh position={[0, -0.2, 0]} receiveShadow raycast={() => null}>
-        <boxGeometry args={[GRID_SIZE + 2.2, 0.4, GRID_SIZE + 2.2]} />
+        <boxGeometry args={[gridSize + 2.2, 0.4, gridSize + 2.2]} />
         <meshStandardMaterial color="#94a3b8" roughness={0.8} />
       </mesh>
       <mesh
@@ -307,16 +315,16 @@ const Scene = ({
         receiveShadow
         onPointerMove={(e) => {
           e.stopPropagation();
-          const cell = worldToCell(e.point.x, e.point.z);
+          const cell = worldToCell(e.point.x, e.point.z, gridSize);
           hoverCell(cell ? getCubeKey(cell.row, cell.col) : null, e.pointerType);
         }}
         onPointerOut={leaveBoard}
         onClick={(e) => {
-          const cell = worldToCell(e.point.x, e.point.z);
+          const cell = worldToCell(e.point.x, e.point.z, gridSize);
           if (cell) clickCell(e, cell.row, cell.col);
         }}
       >
-        <planeGeometry args={[GRID_SIZE + 2, GRID_SIZE + 2]} />
+        <planeGeometry args={[gridSize + 2, gridSize + 2]} />
         <meshStandardMaterial map={boardTexture} roughness={0.9} />
       </mesh>
 
@@ -357,20 +365,21 @@ const Scene = ({
 const MoveTargets = ({ keys }) => {
   const ref = useRef();
   const { invalidate } = useThree();
+  const gridSize = useContext(GridSizeContext);
   useLayoutEffect(() => {
     const mesh = ref.current;
     const m = new THREE.Matrix4();
     let i = 0;
     for (const key of keys) {
       const { row, col } = parseCubeKey(key);
-      const [x, z] = cellToWorld(row, col);
+      const [x, z] = cellToWorld(row, col, gridSize);
       m.makeTranslation(x, 0.01, z);
       mesh.setMatrixAt(i++, m);
     }
     mesh.count = i;
     mesh.instanceMatrix.needsUpdate = true;
     invalidate();
-  }, [keys, invalidate]);
+  }, [keys, invalidate, gridSize]);
   return (
     <instancedMesh
       ref={ref}
@@ -384,8 +393,9 @@ const MoveTargets = ({ keys }) => {
 };
 
 const HoverMarker = ({ cellKey, isTarget }) => {
+  const gridSize = useContext(GridSizeContext);
   const { row, col } = parseCubeKey(cellKey);
-  const [x, z] = cellToWorld(row, col);
+  const [x, z] = cellToWorld(row, col, gridSize);
   return (
     <mesh geometry={sharedGeometries.tile} position={[x, 0.015, z]} raycast={() => null}>
       <meshBasicMaterial color={isTarget ? '#2563eb' : '#0f172a'} transparent opacity={isTarget ? 0.45 : 0.12} depthWrite={false} />
@@ -412,8 +422,9 @@ const Cube3D = ({ cellKey, color, origin, lifted, state, onPointerMove, onClick 
   const material = useRef();
   const velocity = useRef(new THREE.Vector3());
   const { invalidate } = useThree();
+  const gridSize = useContext(GridSizeContext);
   const { row, col } = parseCubeKey(cellKey);
-  const [x, z] = cellToWorld(row, col);
+  const [x, z] = cellToWorld(row, col, gridSize);
   const goal = useMemo(() => new THREE.Vector3(x, lifted ? LIFT_Y : REST_Y, z), [x, z, lifted]);
 
   // Starting point, set once when the cube appears
@@ -423,7 +434,7 @@ const Cube3D = ({ cellKey, color, origin, lifted, state, onPointerMove, onClick 
       mesh.position.set(x, DROP_HEIGHT, z);
     } else if (origin) {
       const from = parseCubeKey(origin);
-      const [fx, fz] = cellToWorld(from.row, from.col);
+      const [fx, fz] = cellToWorld(from.row, from.col, gridSize);
       mesh.position.set(fx, LIFT_Y, fz);
     } else {
       mesh.position.copy(goal);
@@ -486,7 +497,8 @@ const Cube3D = ({ cellKey, color, origin, lifted, state, onPointerMove, onClick 
 const Cursor3D = ({ row, col, color, name }) => {
   const ref = useRef();
   const { invalidate } = useThree();
-  const [x, z] = cellToWorld(row, col);
+  const gridSize = useContext(GridSizeContext);
+  const [x, z] = cellToWorld(row, col, gridSize);
   const label = useMemo(() => makeLabelTexture(name, color), [name, color]);
   useEffect(() => () => label.texture.dispose(), [label]);
 

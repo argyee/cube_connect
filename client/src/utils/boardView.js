@@ -11,6 +11,8 @@ export const FOCUS_MARGIN = 2;
 export const MIN_FOCUS_SPAN = 8;
 // Once the window is this wide or tall, cropping no longer helps: show it all.
 export const WHOLE_BOARD_SPAN = 16;
+// Boards this small (Quick, Blitz) fit a phone whole: never crop them.
+export const SMALL_BOARD = 12;
 
 const fullWindow = (gridSize) => ({ top: 0, left: 0, bottom: gridSize - 1, right: gridSize - 1 });
 
@@ -31,6 +33,8 @@ const widen = (lo, hi, span, gridSize) => {
  * Returns the whole board once it gets close to that size anyway.
  */
 export const getFocusWindow = (board, gridSize, previous = null) => {
+  if (gridSize <= SMALL_BOARD) return fullWindow(gridSize);
+
   const keys = Object.keys(board);
   let top, left, bottom, right;
 

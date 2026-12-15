@@ -9,16 +9,17 @@ export const CUBE_SIZE = 0.84;
 export const REST_Y = CUBE_SIZE / 2;
 export const LIFT_Y = REST_Y + 0.45;
 
-const HALF = (GRID_SIZE - 1) / 2;
+// The board is centred on the origin whatever its size (Quick and Blitz are smaller)
+const halfSpan = (gridSize) => (gridSize - 1) / 2;
 
 /** Centre of a square as [x, z] */
-export const cellToWorld = (row, col) => [col - HALF, row - HALF];
+export const cellToWorld = (row, col, gridSize = GRID_SIZE) => [col - halfSpan(gridSize), row - halfSpan(gridSize)];
 
 /** The square under a point on the board, or null off the grid */
-export const worldToCell = (x, z) => {
-  const col = Math.round(x + HALF);
-  const row = Math.round(z + HALF);
-  if (row < 0 || col < 0 || row >= GRID_SIZE || col >= GRID_SIZE) return null;
+export const worldToCell = (x, z, gridSize = GRID_SIZE) => {
+  const col = Math.round(x + halfSpan(gridSize));
+  const row = Math.round(z + halfSpan(gridSize));
+  if (row < 0 || col < 0 || row >= gridSize || col >= gridSize) return null;
   return { row, col };
 };
 

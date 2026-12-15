@@ -17,6 +17,7 @@ import {
   EMOTES,
   PRESENCE_KINDS
 } from '../../../shared/protocol/limits.ts';
+import { GAME_MODE_IDS } from '../../../shared/rules/modes.ts';
 
 const roomCode = z.string().regex(ROOM_CODE_PATTERN, 'Invalid room code');
 
@@ -49,6 +50,7 @@ export const clientEvents = {
   setReady: inRoom,
   setNotReady: inRoom,
   setTimerEnabled: z.object({ roomCode, enabled: z.boolean() }),
+  setGameMode: z.object({ roomCode, mode: z.enum(GAME_MODE_IDS) }),
   place: z.object({ roomCode, row: z.number(), col: z.number() }),
   move: z.object({ roomCode, from: position, to: position }),
   skipTurn: inRoom,

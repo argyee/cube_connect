@@ -2,11 +2,19 @@ import { EventEmitter } from 'node:events';
 import { customAlphabet } from 'nanoid';
 import { hexadecimalUppercase } from 'nanoid-dictionary';
 import logger from '../utils/logger.ts';
-import { createGame, createRematch, type GameState } from '../../../shared/rules/index.ts';
+import {
+  createGame,
+  createRematch,
+  resolveModeSettings,
+  timerOnByDefault,
+  DEFAULT_MODE,
+  type GameState,
+  type GameModeId
+} from '../../../shared/rules/index.ts';
 import { MIN_PLAYERS, MAX_PLAYERS } from '../../../shared/protocol/limits.ts';
 import { InMemoryRoomStore, type RoomStore } from './roomStore.ts';
 import { scheduler as defaultScheduler, type Scheduler } from './scheduler.ts';
-import type { Room, RoomPlayer, DisconnectedPlayer } from '../types.ts';
+import type { Room, RoomPlayer, DisconnectedPlayer, RoomSettings } from '../types.ts';
 
 const PLAYER_COLORS = [
   '#3b82f6', // Blue
@@ -31,6 +39,16 @@ type Failure = { success: false; error: string };
 export type JoinResult = { success: true; playerSlot: number; room: Room } | Failure;
 export type StartResult = { success: true; gameState: GameState } | Failure;
 export type PlayerResult = { success: true; player: RoomPlayer } | Failure;
+export type ModeResult = { success: true; settings: RoomSettings } | Failure;
+
+/** What a game in this room is played with: the mode's preset, or the room's own settings for Classic. */
+export const roomSettings = (room: Room): RoomSettings => ({
+  ...resolveModeSettings(room.mode, {
+    cubesPerPlayer: room.cubesPerPlayer || INITIAL_CUBES,
+    winCondition: room.winCondition
+  }),
+  timerEnabled: room.timerEnabled
+});
 export interface LeaveResult {
   room: Room;
   roomDeleted: false;
@@ -75,6 +93,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
       gameState: null,
       started: false,
       timerEnabled: false,
+      mode: DEFAULT_MODE,
       createdAt: Date.now(),
       disconnected: {},
       rematchVotes: []
@@ -248,14 +267,16 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     }
 
     // Initialize game state from the joined players, in slot order
+    const settings = roomSettings(room);
     const gameState: GameState = {
       ...createGame({
         players: room.players.map((p, i) => ({
           name: p.name,
           color: PLAYER_COLORS[i % PLAYER_COLORS.length]
         })),
-        cubesPerPlayer: room.cubesPerPlayer || INITIAL_CUBES,
-        winCondition: room.winCondition
+        cubesPerPlayer: settings.cubesPerPlayer,
+        winCondition: settings.winCondition,
+        gridSize: settings.gridSize
       }),
       turnEndsAt: null,
       startedAt: Date.now()
@@ -264,7 +285,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     room.started = true;
     this.store.save(room);
 
-    logger.info(`Game started in room ${roomCode}`);
+    logger.info(`Game started in room ${roomCode} (mode=${room.mode})`);
     return { success: true, gameState };
   }
 
@@ -275,7 +296,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     if (!room.gameState.winner) return { success: false, error: 'The game is still going' };
 
     const gameState: GameState = {
-      ...createRematch(room.gameState, room.cubesPerPlayer),
+      ...createRematch(room.gameState, roomSettings(room).cubesPerPlayer),
       turnEndsAt: null,
       startedAt: Date.now()
     };
@@ -315,6 +336,23 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     this.store.save(room);
     logger.debug(`Player ${playerSlot} set ${ready ? 'ready' : 'not ready'} in room ${roomCode}`);
     return { success: true, player };
+  }
+
+  /**
+   * Pick a mode before the game starts. Quick and Blitz switch the turn timer
+   * on, Classic switches it off; the host can still change it afterwards
+   * (except in Blitz, where it stays on).
+   */
+  setGameMode(roomCode: string, mode: GameModeId): ModeResult {
+    const room = this.store.get(roomCode);
+    if (!room) return { success: false, error: 'Room not found' };
+    if (room.started) return { success: false, error: 'The mode can only be changed before the game starts' };
+
+    room.mode = mode;
+    room.timerEnabled = timerOnByDefault(mode);
+    this.store.save(room);
+    logger.info(`Room ${roomCode} switched to ${mode} mode`);
+    return { success: true, settings: roomSettings(room) };
   }
 
   setPlayerNotReady(roomCode: string, playerSlot: number): PlayerResult {

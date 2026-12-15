@@ -33,6 +33,8 @@ const Game = () => {
     winningLine,
     setWinningLine,
     winCondition,
+    gridSize,
+    gameMode,
     invalidMoveMessage,
     setInvalidMoveMessage,
     debugMode,
@@ -286,7 +288,7 @@ const Game = () => {
   // Local mode: the shared rules decide; this applies the result to the board state
   const applyLocalAction = (action) => {
     const result = applyAction(
-      { board, players, currentPlayer, winCondition, winner, winningLine, moves },
+      { board, players, currentPlayer, winCondition, gridSize, winner, winningLine, moves },
       { ...action, player: currentPlayer }
     );
     if (!result.ok) {
@@ -408,7 +410,8 @@ const Game = () => {
     const { board: newBoard, players: newPlayers } = generateRandomBoard(
       winCondition,
       players,
-      cubesPerPlayerTotal
+      cubesPerPlayerTotal,
+      gridSize
     );
     setBoard(newBoard);
     setPlayers(newPlayers);
@@ -610,6 +613,7 @@ const Game = () => {
                   playerCursors={showPlayerCursors ? playerCursors : {}}
                   currentPlayerSlot={playerSlot}
                   dragEnabled={!winner && isYourTurn && isMovementPhase()}
+                  gridSize={gridSize}
                 />
               </Suspense>
             </Board3DBoundary>
@@ -630,6 +634,7 @@ const Game = () => {
               activeDragCube={draggingCubeKey}
               dragEnabled={!winner && isYourTurn && isMovementPhase()}
               onCellSizeChange={setCellPx}
+              gridSize={gridSize}
               playerPresence={isOnlineMode ? playerPresence : {}}
               pings={isOnlineMode ? pings : []}
             />
@@ -638,6 +643,8 @@ const Game = () => {
           <div className="space-y-3 sm:space-y-4 flex flex-col">
             <GameInfo
               winCondition={winCondition}
+              gameMode={gameMode}
+              gridSize={gridSize}
               gameStartTime={isOnlineMode ? startedAt : gameStartTime}
               players={players}
               currentPlayer={currentPlayer}
