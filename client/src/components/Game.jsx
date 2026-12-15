@@ -63,6 +63,11 @@ const Game = () => {
   const [showReturnHomeDialog, setShowReturnHomeDialog] = useState(false);
   const [showLeaveGameDialog, setShowLeaveGameDialog] = useState(false);
 
+  // Start at the top: on phones the setup screen leaves the page scrolled down
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   // Warn about unsaved progress if user tries to refresh/close while game is active
   useEffect(() => {
     const handleBeforeUnload = (e) => {
@@ -78,6 +83,7 @@ const Game = () => {
   }, [winner, board]);
 
   const [draggingCubeKey, setDraggingCubeKey] = useState(null);
+  const [cellPx, setCellPx] = useState(32); // board square size, so the dragged cube matches it
   const { active, over } = useDndContext();
   const prevActiveRef = useRef(null);
   const lastOverRef = useRef(null);
@@ -461,12 +467,14 @@ const Game = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-2 sm:p-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-1.5 sm:p-4">
       <DragOverlay dropAnimation={null}>
         {active?.data?.current?.type === 'cube' && getDraggedCubeColor() && (
           <div
-            className="w-8 h-8 rounded-lg cursor-grabbing"
+            className="rounded-lg cursor-grabbing"
             style={{
+              width: cellPx,
+              height: cellPx,
               backgroundColor: getDraggedCubeColor(),
               boxShadow: '0 10px 30px -5px rgba(0, 0, 0, 0.4)',
               transform: 'scale(1.1)'
@@ -475,21 +483,22 @@ const Game = () => {
         )}
       </DragOverlay>
       <div className="max-w-[1800px] mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-3 sm:p-4 mb-3 sm:mb-4">
-          <div className="flex items-center justify-between flex-wrap gap-3 sm:gap-4">
-            <div className="flex items-center gap-1 sm:gap-2 cursor-pointer hover:opacity-80 transition-opacity" onClick={handleReturnHome} title="Return to menu">
-              <img src="/favicon.png" alt="Cube Connect" className="w-16 h-16 sm:w-16 sm:h-16 -mr-2 sm:-mr-3" />
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-800">
+        <div className="bg-white rounded-lg shadow-lg p-2 sm:p-4 mb-2 sm:mb-4">
+          {/* Phones: title and buttons share the top row, players get a slim row below */}
+          <div className="flex items-center justify-between flex-wrap gap-2 sm:gap-4">
+            <div className="flex items-center gap-1 sm:gap-2 cursor-pointer hover:opacity-80 transition-opacity min-w-0" onClick={handleReturnHome} title="Return to menu">
+              <img src="/favicon.png" alt="Cube Connect" className="w-9 h-9 sm:w-16 sm:h-16 -mr-1 sm:-mr-3 flex-shrink-0" />
+              <h1 className="text-base sm:text-2xl font-bold text-slate-800 truncate">
                 Cube Connect
                 {isOnlineMode && (
-                  <span className="ml-2 text-sm sm:text-base font-normal text-slate-600">
+                  <span className="hidden sm:inline ml-2 text-sm sm:text-base font-normal text-slate-600">
                     (Multiplayer)
                   </span>
                 )}
               </h1>
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-4 flex-wrap justify-center w-full sm:w-auto">
+            <div className="order-last sm:order-none w-full sm:w-auto flex items-center gap-2 sm:gap-4 flex-wrap justify-center">
               <PlayerStatus
                 players={players}
                 currentPlayer={currentPlayer}
@@ -508,7 +517,9 @@ const Game = () => {
                   players={players}
                 />
               )}
+            </div>
 
+            <div className="flex items-center gap-2 sm:gap-4">
               <GameControls
                 onReset={handleReset}
                 onRandomBoard={handleRandomBoard}
@@ -537,7 +548,7 @@ const Game = () => {
           />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr,340px] gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr,340px] gap-2 sm:gap-4">
           <GameBoard
             board={board}
             selectedCube={selectedCube}
@@ -553,6 +564,7 @@ const Game = () => {
             currentPlayer={currentPlayer}
             activeDragCube={draggingCubeKey}
             dragEnabled={!winner && isYourTurn && isMovementPhase()}
+            onCellSizeChange={setCellPx}
           />
 
           <div className="space-y-3 sm:space-y-4 flex flex-col">

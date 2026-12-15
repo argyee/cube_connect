@@ -9,7 +9,7 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
     return (Date.now() - lastActive) < 5000;
   };
   return (
-    <div className="flex gap-2 sm:gap-3 flex-wrap justify-center">
+    <div className="flex gap-1.5 sm:gap-3 flex-wrap justify-center">
       {players.map((player, idx) => {
         const isCurrentPlayer = idx === currentPlayer;
         const isYou = isOnlineMode && idx === playerSlot;
@@ -19,9 +19,9 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
           <div
             key={player.id}
             className={`
-              flex items-center gap-2 px-3 py-2 rounded-lg transition-all relative
+              flex items-center gap-1.5 sm:gap-2 px-2 py-1 sm:px-3 sm:py-2 rounded-lg transition-all relative
               ${isCurrentPlayer
-                ? 'ring-2 ring-offset-2 scale-105 shadow-lg'
+                ? 'ring-2 ring-offset-1 sm:ring-offset-2 sm:scale-105 shadow-md sm:shadow-lg'
                 : 'opacity-60'
               }
             `}
@@ -31,10 +31,10 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
             }}
           >
             <div
-              className="w-4 h-4 rounded flex-shrink-0"
+              className="w-3 h-3 sm:w-4 sm:h-4 rounded flex-shrink-0"
               style={{ backgroundColor: player.color }}
             />
-            <div className="text-sm">
+            <div className="text-xs sm:text-sm leading-tight">
               <div className={`flex items-center gap-1 ${isCurrentPlayer ? 'text-white font-semibold' : 'text-slate-700'}`}>
                 {player.name}
                 {isYou && <span className="ml-1">(You)</span>}
@@ -46,7 +46,7 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
                   />
                 )}
               </div>
-              <div className={isCurrentPlayer ? 'text-white text-xs' : 'text-slate-500 text-xs'}>
+              <div className={isCurrentPlayer ? 'text-white text-[10px] sm:text-xs' : 'text-slate-500 text-[10px] sm:text-xs'}>
                 {player.out ? 'Left the game' : player.cubesLeft > 0 ? `${player.cubesLeft} cubes` : 'Moving'}
               </div>
             </div>

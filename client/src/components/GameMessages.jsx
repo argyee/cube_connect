@@ -23,7 +23,7 @@ const GameMessages = ({
 
   if (invalidMoveMessage) {
     return (
-      <div className="mt-3 flex items-center gap-2 text-red-600 bg-red-50 px-3 py-2 rounded text-sm">
+      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-red-600 bg-red-50 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>{invalidMoveMessage}</span>
       </div>
@@ -32,7 +32,7 @@ const GameMessages = ({
 
   if (isOnlineMode && !isYourTurn) {
     return (
-      <div className="mt-3 flex items-center gap-2 text-slate-600 bg-slate-100 px-3 py-2 rounded text-sm">
+      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-slate-600 bg-slate-100 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>Waiting for other player...</span>
       </div>
@@ -41,7 +41,7 @@ const GameMessages = ({
 
   if (isMovementPhase && !selectedCube) {
     return (
-      <div className="mt-3 flex items-center gap-2 text-blue-600 bg-blue-50 px-3 py-2 rounded text-sm">
+      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-blue-600 bg-blue-50 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>Select one of your cubes to move</span>
       </div>
@@ -50,7 +50,7 @@ const GameMessages = ({
 
   if (selectedCube) {
     return (
-      <div className="mt-3 flex items-center gap-2 text-green-600 bg-green-50 px-3 py-2 rounded text-sm">
+      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-green-600 bg-green-50 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>Click an empty square to move your cube</span>
       </div>

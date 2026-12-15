@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RotateCw, Eye, EyeOff, Timer, MousePointer, Settings, HelpCircle } from 'lucide-react';
+import { RotateCw, Eye, EyeOff, Timer, MousePointer, Settings, HelpCircle, LogOut } from 'lucide-react';
 import { useGame } from '../context/useGame';
 import HowToPlay from './HowToPlay';
 
@@ -23,11 +23,11 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
   const canControlTimer = !isOnlineMode || isHost;
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
       {!isOnlineMode && (
         <button
           onClick={onReset}
-          className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm"
+          className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white px-2.5 sm:px-4 py-2 rounded-lg transition-colors text-sm"
         >
           <RotateCw size={16} />
           <span className="hidden sm:inline">Reset</span>
@@ -37,7 +37,7 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
       {debugMode && !isOnlineMode && (
         <button
           onClick={onRandomBoard}
-          className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm"
+          className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-2.5 sm:px-4 py-2 rounded-lg transition-colors text-sm"
         >
           🎲 <span className="hidden sm:inline">Random</span>
         </button>
@@ -46,15 +46,18 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
       {isOnlineMode && (
         <button
           onClick={onLeaveGame}
-          className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm"
+          title="Leave game"
+          aria-label="Leave game"
+          className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-2.5 sm:px-4 py-2 rounded-lg transition-colors text-sm"
         >
-          Leave Game
+          <LogOut size={16} className="sm:hidden" />
+          <span className="hidden sm:inline">Leave Game</span>
         </button>
       )}
 
       <button
         onClick={() => setShowRules(true)}
-        className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm"
+        className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white px-2.5 sm:px-4 py-2 rounded-lg transition-colors text-sm"
         title="How to play"
         aria-label="How to play"
       >
@@ -67,7 +70,7 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
       <div className="relative">
         <button
           onClick={() => setShowSettings(!showSettings)}
-          className={`flex items-center gap-2 ${showSettings ? 'bg-blue-600' : 'bg-slate-600'} hover:bg-blue-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm`}
+          className={`flex items-center gap-2 ${showSettings ? 'bg-blue-600' : 'bg-slate-600'} hover:bg-blue-700 text-white px-2.5 sm:px-4 py-2 rounded-lg transition-colors text-sm`}
           title="Game Options"
         >
           <Settings size={16} />

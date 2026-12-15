@@ -1,10 +1,23 @@
-import React, { useMemo, useState } from 'react';
-import { ZoomIn, ZoomOut, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ZoomIn, ZoomOut, AlertTriangle, Maximize2, Minimize2 } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import Cube from './Cube';
 import { getCubeKey, getMoveTargets } from '@shared/rules';
 import { GRID_SIZE } from '../utils/constants';
 import { findPlayerById } from '../utils/playerUtils';
+import { getFocusWindow, fullWindow, isWholeBoard } from '../utils/boardView';
+
+// Below this board-card width the whole board would not fit at full size, so it
+// fits itself to the screen instead (phones, small tablets)
+const COMPACT_WIDTH = 780;
+const MAX_FIT_CELL = 48; // px: biggest square when fitting a cropped board
+const MIN_FIT_CELL = 12;
+const CELL_GAP = 2; // px between squares
+const GRID_CHROME = 12; // px: 4px border + 2px padding, each side
+const CARD_PADDING = 16; // px: p-2, each side
+const COMPACT_LABEL = 18; // px: row label column on phones
+
+const colLabel = (col) => String.fromCharCode(65 + col); // A, B, C, ... T
 
 const GameBoard = ({
   board,
@@ -20,9 +33,61 @@ const GameBoard = ({
   currentPlayerSlot,
   currentPlayer,
   activeDragCube,
-  dragEnabled = true
+  dragEnabled = true,
+  onCellSizeChange
 }) => {
-  const [zoom, setZoom] = useState(1); // Zoom level: 0.5, 0.75, 1, 1.25, 1.5, 2
+  const [zoom, setZoom] = useState(1); // Desktop zoom: 0.5 to 2 in 0.25 steps
+  const [showWhole, setShowWhole] = useState(false); // Phone: whole board instead of the cubes' area
+  const [cardWidth, setCardWidth] = useState(null);
+  const cardRef = useRef(null);
+
+  // Track the card's width so the board can fit itself to it
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    setCardWidth(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setCardWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const isCompact = cardWidth !== null && cardWidth < COMPACT_WIDTH;
+
+  // The area around the cubes; grows during a game and never shrinks
+  const previousWindowRef = useRef(null);
+  const focusWindow = useMemo(
+    () => getFocusWindow(board, GRID_SIZE, Object.keys(board).length ? previousWindowRef.current : null),
+    [board]
+  );
+  useEffect(() => {
+    previousWindowRef.current = Object.keys(board).length ? focusWindow : null;
+  }, [board, focusWindow]);
+
+  const view = isCompact && !showWhole ? focusWindow : fullWindow(GRID_SIZE);
+  const cropped = !isWholeBoard(view, GRID_SIZE);
+  const rows = Array.from({ length: view.bottom - view.top + 1 }, (_, i) => view.top + i);
+  const cols = Array.from({ length: view.right - view.left + 1 }, (_, i) => view.left + i);
+
+  // Phones: squares sized so every shown column fits the width. Desktop: zoom.
+  let cellPx;
+  let labelPx;
+  if (isCompact) {
+    labelPx = COMPACT_LABEL;
+    const room = cardWidth - CARD_PADDING * 2 - labelPx - CELL_GAP * 2 - GRID_CHROME - (cols.length - 1) * CELL_GAP;
+    cellPx = Math.max(MIN_FIT_CELL, Math.min(MAX_FIT_CELL, Math.floor(room / cols.length)));
+  } else {
+    cellPx = 32 * zoom;
+    labelPx = 28 * zoom;
+  }
+  const cellSize = `${cellPx}px`;
+  const labelWidth = `${labelPx}px`;
+  const gap = `${isCompact ? CELL_GAP * 2 : 2 * zoom}px`;
+  const labelText = cellPx < 20 ? 'text-[10px]' : 'text-xs';
+
+  useEffect(() => {
+    onCellSizeChange && onCellSizeChange(cellPx);
+  }, [cellPx, onCellSizeChange]);
 
   const winningSet = new Set(winningLine);
 
@@ -33,17 +98,6 @@ const GameBoard = ({
     [board, movingCube]
   );
 
-  const columnLabels = Array.from({ length: GRID_SIZE }, (_, i) =>
-    String.fromCharCode(65 + i) // A, B, C, ... T
-  );
-
-  const rowLabels = Array.from({ length: GRID_SIZE }, (_, i) => i + 1);
-
-  // Base cell size - scales with zoom (2rem = 32px base)
-  const baseCellSize = 2;
-  const cellSize = `${baseCellSize * zoom}rem`;
-  const labelWidth = `${1.75 * zoom}rem`;
-  const gap = `${0.125 * zoom}rem`;
   // Corner radii from global CSS vars
   const boardRadius = 'var(--cc-radius-board)';
 
@@ -55,32 +109,48 @@ const GameBoard = ({
     setZoom(prev => Math.max(prev - 0.25, 0.5));
   };
 
+  const toolbarButton = 'flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors';
+
   return (
     <div
-      className="bg-white rounded-lg shadow-lg p-2 sm:p-4 overflow-x-auto relative"
-      style={{ borderRadius: boardRadius }}
+      ref={cardRef}
+      className={`bg-white rounded-lg shadow-lg ${isCompact ? 'p-2' : 'p-2 sm:p-4 overflow-x-auto'}`}
+      style={{
+        borderRadius: boardRadius,
+        // Keep squares square-ish when they get small
+        '--cc-radius-cell': `${Math.min(8, Math.round(cellPx / 4))}px`,
+        '--cc-radius-cube': `${Math.min(10, Math.round(cellPx / 3.5))}px`
+      }}
     >
-      {/* Zoom Controls */}
-      <div className="absolute top-2 right-2 z-10 flex gap-1 bg-white rounded-lg shadow-md border border-slate-200 p-1">
-        <button
-          onClick={handleZoomOut}
-          disabled={zoom <= 0.5}
-          className="p-2 rounded hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          title="Zoom Out"
-        >
-          <ZoomOut size={18} className="text-slate-700" />
-        </button>
-        <div className="flex items-center px-2 text-xs font-medium text-slate-600 min-w-[3rem] justify-center">
-          {Math.round(zoom * 100)}%
+      {/* Toolbar: above the board so it never covers squares */}
+      <div className="flex items-center justify-between gap-2 mb-1 min-h-[2rem]">
+        <div className="text-xs text-slate-500 pl-1">
+          {cropped && `Showing ${colLabel(view.left)}${view.top + 1}–${colLabel(view.right)}${view.bottom + 1}`}
         </div>
-        <button
-          onClick={handleZoomIn}
-          disabled={zoom >= 2}
-          className="p-2 rounded hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          title="Zoom In"
-        >
-          <ZoomIn size={18} className="text-slate-700" />
-        </button>
+        {isCompact ? (
+          focusWindow && !isWholeBoard(focusWindow, GRID_SIZE) && (
+            <button
+              onClick={() => setShowWhole(prev => !prev)}
+              className={toolbarButton}
+              aria-pressed={showWhole}
+            >
+              {showWhole ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {showWhole ? 'Fit to cubes' : 'Whole board'}
+            </button>
+          )
+        ) : (
+          <div className="flex items-center gap-1">
+            <button onClick={handleZoomOut} disabled={zoom <= 0.5} className={toolbarButton} title="Zoom out" aria-label="Zoom out">
+              <ZoomOut size={16} />
+            </button>
+            <div className="text-xs font-medium text-slate-600 min-w-[2.5rem] text-center">
+              {Math.round(zoom * 100)}%
+            </div>
+            <button onClick={handleZoomIn} disabled={zoom >= 2} className={toolbarButton} title="Zoom in" aria-label="Zoom in">
+              <ZoomIn size={16} />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="inline-block">
@@ -89,15 +159,15 @@ const GameBoard = ({
           {/* Spacer matching row label width */}
           <div className="flex-shrink-0" style={{ width: labelWidth, marginRight: gap }} />
 
-          {/* Column labels */}
-          <div className="flex" style={{ gap }}>
-            {columnLabels.map((label, idx) => (
+          {/* Column labels, offset by the grid's border and padding */}
+          <div className="flex" style={{ gap: `${CELL_GAP}px`, paddingLeft: `${GRID_CHROME / 2}px` }}>
+            {cols.map((col) => (
               <div
-                key={idx}
-                className="flex-shrink-0 flex items-center justify-center text-xs font-semibold text-slate-600"
-                style={{ width: cellSize, height: cellSize }}
+                key={col}
+                className={`flex-shrink-0 flex items-center justify-center font-semibold text-slate-600 ${labelText}`}
+                style={{ width: cellSize, height: isCompact ? '1rem' : cellSize }}
               >
-                {label}
+                {colLabel(col)}
               </div>
             ))}
           </div>
@@ -105,15 +175,18 @@ const GameBoard = ({
 
         {/* Board with row labels */}
         <div className="flex">
-          {/* Row labels (left) */}
-          <div className="flex flex-col flex-shrink-0" style={{ width: labelWidth, marginRight: gap, gap }}>
-            {rowLabels.map((label) => (
+          {/* Row labels (left), offset by the grid's border and padding */}
+          <div
+            className="flex flex-col flex-shrink-0"
+            style={{ width: labelWidth, marginRight: gap, gap: `${CELL_GAP}px`, paddingTop: `${GRID_CHROME / 2}px` }}
+          >
+            {rows.map((row) => (
               <div
-                key={label}
-                className="flex-shrink-0 flex items-center justify-center text-xs font-semibold text-slate-600"
+                key={row}
+                className={`flex-shrink-0 flex items-center justify-center font-semibold text-slate-600 ${labelText}`}
                 style={{ width: labelWidth, height: cellSize }}
               >
-                {label}
+                {row + 1}
               </div>
             ))}
           </div>
@@ -122,15 +195,15 @@ const GameBoard = ({
           <div
             className="grid bg-slate-200 border-4 border-slate-300 rounded-lg flex-shrink-0"
             style={{
-              gap: '2px',
-              gridTemplateColumns: `repeat(${GRID_SIZE}, ${cellSize})`,
-              gridTemplateRows: `repeat(${GRID_SIZE}, ${cellSize})`,
+              gap: `${CELL_GAP}px`,
+              gridTemplateColumns: `repeat(${cols.length}, ${cellSize})`,
+              gridTemplateRows: `repeat(${rows.length}, ${cellSize})`,
               padding: '2px',
               borderRadius: boardRadius
             }}
           >
-            {Array.from({ length: GRID_SIZE }).map((_, row) =>
-              Array.from({ length: GRID_SIZE }).map((_, col) => (
+            {rows.map((row) =>
+              cols.map((col) => (
                 <BoardCell
                   key={getCubeKey(row, col)}
                   row={row}
