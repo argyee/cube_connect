@@ -106,6 +106,8 @@ export const GameProvider = ({ children }) => {
     playerCursors: presence.playerCursors,
     playerActivity: presence.playerActivity,
     playerEmotes: presence.playerEmotes,
+    playerPresence: presence.playerPresence,
+    pings: presence.pings,
 
     // Settings
     debugMode,
@@ -129,6 +131,9 @@ export const GameProvider = ({ children }) => {
     skipTurn: room.skipTurn,
     voteRematch: room.voteRematch,
     sendCursorPosition: presence.sendCursorPosition,
+    sendPresence: presence.sendPresence,
+    sendPing: presence.sendPing,
+    clearPresence: presence.clearPresence,
     sendEmote: presence.sendEmote,
     setTimerEnabledOnline: room.setTimerEnabledOnline,
     resetGame,

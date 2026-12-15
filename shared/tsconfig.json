@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["rules/**/*.ts", "protocol/**/*.ts"]
+  "include": ["rules/**/*.ts", "protocol/**/*.ts", "view/**/*.ts"]
 }

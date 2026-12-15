@@ -116,3 +116,186 @@ body {
 .emote-animation {
   animation: emote-slide-in 0.3s ease-out, emote-fade-out 0.5s ease-in 2.5s forwards;
 }
+
+/* ------------------------------------------------------------------
+   Board motion. Only transform and opacity animate, so phones stay
+   smooth. Cubes use a little overshoot; nothing blocks input.
+   ------------------------------------------------------------------ */
+
+/* Place: drops in from above and squashes on landing (220 ms) */
+@keyframes cc-drop {
+  0%   { transform: translateY(-70%) scale(1.08); opacity: 0; }
+  55%  { transform: translateY(0) scale(1); opacity: 1; }
+  75%  { transform: translateY(0) scale(1.1, 0.86); }
+  100% { transform: translateY(0) scale(1); }
+}
+.cc-drop {
+  animation: cc-drop 220ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  transform-origin: 50% 100%;
+}
+
+/* Dust puff in the player's colour where the cube lands */
+@keyframes cc-puff {
+  0%   { transform: scale(0.6); opacity: 0; }
+  40%  { opacity: 0.55; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+.cc-puff {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--cc-fx-color, #94a3b8);
+  pointer-events: none;
+  animation: cc-puff 380ms ease-out 120ms both;
+}
+
+/* Move: lifts, glides from the old square, settles with a small bounce (250 ms).
+   --cc-dx / --cc-dy are the distance from the old square in pixels. */
+@keyframes cc-glide {
+  0%   { transform: translate(var(--cc-dx), var(--cc-dy)) scale(1.1); box-shadow: 0 10px 18px -6px rgba(0, 0, 0, 0.45); }
+  80%  { transform: translate(0, 0) scale(1.04); box-shadow: 0 6px 10px -6px rgba(0, 0, 0, 0.35); }
+  92%  { transform: translate(0, 0) scale(0.97); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+.cc-glide {
+  animation: cc-glide 250ms cubic-bezier(0.25, 0.8, 0.35, 1) both;
+}
+
+/* Your own drag-and-drop: the cube is already there, so it only settles */
+@keyframes cc-settle {
+  0%   { transform: scale(1.1); }
+  60%  { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+.cc-settle {
+  animation: cc-settle 180ms ease-out both;
+}
+
+/* Win: a light sweeps along the line, one cube after the other */
+@keyframes cc-win-sweep {
+  0%   { transform: translateX(-120%) skewX(-20deg); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translateX(220%) skewX(-20deg); opacity: 0; }
+}
+.cc-win-sweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--cc-radius-cube);
+  pointer-events: none;
+}
+.cc-win-sweep::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  animation: cc-win-sweep 520ms ease-out var(--cc-delay, 0ms) both;
+}
+
+/* Then the winning cubes glow in the winner's colour */
+@keyframes cc-win-glow {
+  0%   { opacity: 0; transform: scale(0.9); }
+  60%  { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.cc-win-glow {
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--cc-radius-cube);
+  pointer-events: none;
+  box-shadow: 0 0 0 3px #fff, 0 0 14px 4px var(--cc-fx-color, #22c55e);
+  animation: cc-win-glow 360ms ease-out calc(var(--cc-delay, 0ms) + 200ms) both;
+}
+
+/* Other cubes dim so the line stands out */
+.cc-dim {
+  opacity: 0.4 !important;
+  transition: opacity 600ms ease-out 300ms;
+}
+
+/* A ping: a ripple everyone sees on a square */
+@keyframes cc-ping {
+  0%   { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+.cc-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 3px solid var(--cc-fx-color, #3b82f6);
+  pointer-events: none;
+  animation: cc-ping 800ms ease-out both;
+}
+.cc-ping-late {
+  animation-delay: 180ms;
+}
+.cc-ping-dot {
+  position: absolute;
+  inset: 30%;
+  border-radius: 9999px;
+  background: var(--cc-fx-color, #3b82f6);
+  pointer-events: none;
+  animation: cc-fade-out 800ms ease-in both;
+}
+
+/* Another player's drag: a faint cube follows to the square they're over */
+.cc-ghost {
+  position: absolute;
+  inset: 2px;
+  border-radius: var(--cc-radius-cube);
+  border: 2px dashed rgba(255, 255, 255, 0.9);
+  background: var(--cc-fx-color);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+
+/* Another player's picked-up cube: outlined in their colour */
+@keyframes cc-lift {
+  from { transform: scale(1); }
+  to   { transform: scale(1.06); }
+}
+.cc-remote-select {
+  position: absolute;
+  inset: -3px;
+  border-radius: var(--cc-radius-cube);
+  box-shadow: 0 0 0 3px var(--cc-fx-color), 0 0 10px 2px var(--cc-fx-color);
+  pointer-events: none;
+  animation: cc-lift 160ms ease-out both;
+}
+
+@keyframes cc-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes cc-fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* Reduce motion: no movement, only short fades */
+@media (prefers-reduced-motion: reduce) {
+  .cc-drop,
+  .cc-glide,
+  .cc-settle {
+    animation: cc-fade-in 120ms ease-out both;
+  }
+  .cc-puff,
+  .cc-win-sweep,
+  .cc-ping-late {
+    display: none;
+  }
+  .cc-win-glow,
+  .cc-remote-select {
+    animation: cc-fade-in 120ms ease-out both;
+  }
+  .cc-ping {
+    animation: cc-fade-out 800ms ease-in both;
+    transform: scale(1.2);
+  }
+  .cc-dim {
+    transition: none;
+  }
+}

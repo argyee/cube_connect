@@ -10,13 +10,19 @@ const STORAGE_KEY = 'cubeConnectBoardView';
 // player turns it on. Calling this early (on hover) warms the download.
 export const loadBoard3D = () => import('./board3d/Board3D');
 
+// Checked once: each check creates a WebGL context, and browsers only allow a few
+let webglSupport = null;
 export const supportsWebGL = () => {
+  if (webglSupport !== null) return webglSupport;
   try {
     const canvas = document.createElement('canvas');
-    return !!(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')));
+    const gl = window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl'));
+    webglSupport = !!gl;
+    if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
-    return false;
+    webglSupport = false;
   }
+  return webglSupport;
 };
 
 const readView = () => {
