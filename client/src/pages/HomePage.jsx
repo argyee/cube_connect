@@ -212,8 +212,8 @@ const HomePage = () => {
       <TableScreen>
         <div className="w-full max-w-3xl flex flex-col items-center">
           <BrandLogo />
-          <p className="cc-tagline cc-enter text-center" style={{ '--i': 3 }}>
-            A strategic game for 2–6 players.
+          <p className="cc-tagline cc-enter text-center max-w-md" style={{ '--i': 3 }}>
+            Get four in a row, but every cube has to stay connected. For 2–6 friends.
           </p>
 
           <nav className="mt-8 w-full max-w-[22rem] flex flex-col gap-3.5" aria-label="Main menu">

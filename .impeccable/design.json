@@ -541,7 +541,7 @@
       "kind": "custom",
       "refersTo": "display",
       "description": "Metallic gold Cinzel title over the gem rule (emblem image omitted in the snippet).",
-      "html": "<div class=\"ds-table\"><h1 class=\"ds-crest\">Cube Connect</h1><div class=\"ds-rule\"><span class=\"ds-gem\"></span></div><p class=\"ds-tag\">A strategic game for 2–6 players.</p></div>",
+      "html": "<div class=\"ds-table\"><h1 class=\"ds-crest\">Cube Connect</h1><div class=\"ds-rule\"><span class=\"ds-gem\"></span></div><p class=\"ds-tag\">Get four in a row, but every cube has to stay connected. For 2–6 friends.</p></div>",
       "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-crest{margin:0;font-family:Cinzel,Georgia,serif;font-weight:900;font-size:3.5rem;line-height:1;letter-spacing:.04em;text-align:center;color:#e3b75b;background:linear-gradient(180deg,#fff3cf 0%,#f3cf7a 34%,#b9862c 58%,#e6be66 76%,#8d6420 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 1px #2a1a07) drop-shadow(0 10px 18px rgba(0,0,0,.7))}.ds-rule{display:flex;align-items:center;gap:12px;width:260px}.ds-rule::before,.ds-rule::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#8c6a30)}.ds-rule::after{background:linear-gradient(90deg,#8c6a30,transparent)}.ds-gem{width:8px;height:8px;transform:rotate(45deg);background:#e3b75b;box-shadow:0 0 0 3px #0c0805,0 0 0 4px #8c6a30}.ds-tag{margin:0;font-family:Alegreya,Georgia,serif;font-style:italic;font-size:1.125rem;color:#c9b993}"
     }
   ],
