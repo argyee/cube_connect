@@ -299,3 +299,133 @@ body {
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Arcane: cube statuses, spell aiming, screen shake, spell cards
+   --------------------------------------------------------------------------- */
+
+/* Frost Lock: an icy shell with a snowflake */
+.cc-frozen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  border-radius: var(--cc-radius-cube);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(186, 230, 253, 0.2) 30%, rgba(125, 211, 252, 0.12) 60%, rgba(255, 255, 255, 0.45) 100%);
+  box-shadow: inset 0 0 0 2px rgba(224, 242, 254, 0.95), inset 0 0 6px rgba(56, 189, 248, 0.8), 0 0 8px rgba(56, 189, 248, 0.8);
+  animation: cc-freeze 320ms ease-out both;
+}
+.cc-frozen-glyph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f0f9ff;
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: 0 0 2px #0369a1, 0 0 4px #0284c7;
+}
+@keyframes cc-freeze {
+  from { opacity: 0; transform: scale(1.4); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Ward: a golden ring of runes turning around the cube */
+.cc-warded {
+  position: absolute;
+  inset: -3px;
+  pointer-events: none;
+  z-index: 6;
+  border-radius: 50%;
+  border: 2px dashed #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.85), inset 0 0 6px rgba(250, 204, 21, 0.5);
+  animation: cc-spin 3.2s linear infinite;
+}
+@keyframes cc-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* A cube the chosen spell can hit */
+.cc-spell-target {
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  z-index: 7;
+  border-radius: var(--cc-radius-cell);
+  box-shadow: 0 0 0 3px var(--cc-fx-color), 0 0 14px var(--cc-fx-color);
+  animation: cc-target-pulse 900ms ease-in-out infinite alternate;
+}
+@keyframes cc-target-pulse {
+  from { opacity: 0.55; }
+  to   { opacity: 1; }
+}
+
+/* Screen shake (Fireball and the win), capped at 6 px */
+.cc-shake {
+  animation: cc-shake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes cc-shake {
+  10%, 90% { transform: translate(calc(var(--cc-shake) * -0.3), calc(var(--cc-shake) * 0.2)); }
+  20%, 80% { transform: translate(calc(var(--cc-shake) * 0.6), calc(var(--cc-shake) * -0.4)); }
+  30%, 50%, 70% { transform: translate(calc(var(--cc-shake) * -1), calc(var(--cc-shake) * 0.5)); }
+  40%, 60% { transform: translate(var(--cc-shake), calc(var(--cc-shake) * -0.6)); }
+}
+
+/* Spell cards */
+.cc-card {
+  transition: transform 160ms ease-out, box-shadow 160ms ease-out, opacity 160ms;
+}
+.cc-card-ready:hover {
+  transform: translateY(-3px);
+}
+.cc-card-aiming {
+  transform: translateY(-4px);
+}
+.cc-card-new {
+  animation: cc-card-in 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes cc-card-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.9); }
+  to   { opacity: 1; transform: none; }
+}
+.cc-mana-orb {
+  transition: background-color 200ms, box-shadow 200ms;
+}
+.cc-mana-new {
+  animation: cc-mana-in 420ms ease-out both;
+}
+@keyframes cc-mana-in {
+  0% { transform: scale(0.3); }
+  60% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.cc-haste-pulse {
+  animation: cc-haste 700ms ease-out 2;
+}
+@keyframes cc-haste {
+  0% { box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.9); }
+  100% { box-shadow: 0 0 0 10px rgba(253, 224, 71, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-frozen,
+  .cc-card-new,
+  .cc-mana-new {
+    animation: cc-fade-in 150ms ease-out both;
+  }
+  .cc-warded,
+  .cc-spell-target,
+  .cc-haste-pulse {
+    animation: none;
+  }
+  .cc-shake {
+    animation: none;
+  }
+  .cc-card,
+  .cc-card-ready:hover,
+  .cc-card-aiming {
+    transform: none;
+  }
+}

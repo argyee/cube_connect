@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useGame } from '../context/useGame';
 import { DragOverlay, useDndContext } from '@dnd-kit/core';
 import GameBoard from './GameBoard';
@@ -10,7 +10,25 @@ import MoveHistory from './MoveHistory';
 import TurnTimer from './TurnTimer';
 import EmotePanel from './EmotePanel';
 import { BoardViewToggle, Board3DBoundary, loadBoard3D, useBoardView } from './BoardViewSwitch';
-import { applyAction, canLiftCube, getDisconnectedCubes, getCubeKey, parseCubeKey } from '@shared/rules';
+import {
+  applyAction,
+  canLiftCube,
+  getDisconnectedCubes,
+  getCubeKey,
+  parseCubeKey,
+  getSpellTargets,
+  castBlocker,
+  createArcane,
+  startTurn,
+  isFrozen,
+  isWarded,
+  SPELLS,
+  ERRORS
+} from '@shared/rules';
+import SpellHand, { SPELL_THEME } from '../spells/SpellHand';
+import { useGameFx } from '../fx/useGameFx';
+import { playSound } from '../fx/sound';
+import SoundToggle from '../fx/SoundToggle';
 import { generateRandomBoard } from '../utils/boardGeneration';
 import logger from '../utils/logger';
 import { toast } from 'react-toastify';
@@ -62,7 +80,11 @@ const Game = () => {
     pings,
     sendPresence,
     sendPing,
-    clearPresence
+    clearPresence,
+    arcane,
+    setArcaneState,
+    castSpell,
+    gameNumber
   } = useGame();
 
   const [disconnectedCubes, setDisconnectedCubes] = useState([]);
@@ -184,6 +206,78 @@ const Game = () => {
   const isMovementPhase = () => players[currentPlayer].cubesLeft === 0;
   const isYourTurn = !isOnlineMode || currentPlayer === playerSlot;
 
+  // --- Arcane: aiming and casting spells -----------------------------------
+  // Online you see your own hand; in a hot-seat game, the current player's
+  const spellViewer = isOnlineMode ? playerSlot : currentPlayer;
+  const [aiming, setAiming] = useState(null); // { card } while a spell waits for its target
+  const aimingSpell = aiming && arcane ? arcane.hands[currentPlayer]?.[aiming.card] : null;
+  const spellTargets = useMemo(
+    () => (aimingSpell ? getSpellTargets(board, arcane, players[currentPlayer].id, aimingSpell) : null),
+    [aimingSpell, board, arcane, currentPlayer, players]
+  );
+  // A new turn, a new game or a spell that landed ends any aiming
+  useEffect(() => {
+    setAiming(null);
+  }, [currentPlayer, gameNumber, arcane?.eventSeq]);
+
+  const { events: fxEvents, shake, reducedMotion } = useGameFx({ board, arcane, winner, winningLine, gameNumber, currentPlayer });
+
+  // Screen shake: restart the CSS animation on the board without remounting it
+  const shakeRef = useRef(null);
+  useEffect(() => {
+    const el = shakeRef.current;
+    if (!el || !shake) return;
+    el.style.setProperty('--cc-shake', `${shake.amount}px`);
+    el.classList.remove('cc-shake');
+    void el.offsetWidth; // reflow, so the animation starts again
+    el.classList.add('cc-shake');
+  }, [shake]);
+
+  const castNow = (card, target = null) => {
+    setAiming(null);
+    if (isOnlineMode) {
+      castSpell(card, target);
+      return;
+    }
+    applyLocalAction(target ? { type: 'cast', card, target } : { type: 'cast', card });
+  };
+
+  const handlePickCard = (card) => {
+    if (!arcane || winner || !isYourTurn) return;
+    const blocker = castBlocker(arcane, currentPlayer, card);
+    if (blocker) {
+      playSound('denied');
+      showToast(ERRORS[blocker], 'info');
+      return;
+    }
+    const spell = SPELLS[arcane.hands[currentPlayer][card]];
+    setSelectedCube(null);
+    setDisconnectedCubes([]);
+    if (spell.target === 'none') {
+      castNow(card);
+      return;
+    }
+    if (getSpellTargets(board, arcane, players[currentPlayer].id, spell.id).size === 0) {
+      playSound('denied');
+      showToast(`No cube ${spell.name} can hit right now`, 'info');
+      return;
+    }
+    setAiming({ card });
+  };
+
+  // Why a tapped cube isn't a legal target, in words
+  const explainBadTarget = (key) => {
+    const owner = board[key];
+    const spell = SPELLS[aimingSpell];
+    if (owner === undefined) return 'Tap a cube';
+    const myId = players[currentPlayer].id;
+    if (spell.target === 'enemy' && owner === myId) return ERRORS.NOT_ENEMY;
+    if (spell.target === 'own' && owner !== myId) return ERRORS.NOT_YOUR_CUBE;
+    if (isWarded(arcane, key)) return ERRORS.WARDED;
+    if (spell.id === 'fireball') return 'Burning that cube would split the group';
+    return 'That cube can’t be targeted';
+  };
+
   // Handle drop events from drag-and-drop (movement phase only)
   const handleDrop = (draggedCubeKey, targetCellKey) => {
     if (winner) return;
@@ -235,6 +329,16 @@ const Game = () => {
     const key = getCubeKey(row, col);
     const playerId = players[currentPlayer].id;
 
+    // Aiming a spell: a legal cube casts it, anything else explains why not
+    if (aiming && spellTargets) {
+      if (spellTargets.has(key)) castNow(aiming.card, { row, col });
+      else {
+        playSound('denied');
+        showToast(explainBadTarget(key), 'info');
+      }
+      return;
+    }
+
     logger.debug('Game', 'Cell clicked in ' + (isOnlineMode ? 'online' : 'local') + ' mode', { row, col, key, selectedCube, isMovementPhase: isMovementPhase() });
 
     // ONLINE MODE: Send intent to server only, don't mutate local state
@@ -260,6 +364,8 @@ const Game = () => {
         if (selectedCube === key) {
           setSelectedCube(null);
           setDisconnectedCubes([]);
+        } else if (isFrozen(arcane, key)) {
+          showToast(ERRORS.FROZEN, 'info');
         } else if (!canLiftCube(board, key)) {
           warnStuckCube(key);
         } else {
@@ -288,7 +394,7 @@ const Game = () => {
   // Local mode: the shared rules decide; this applies the result to the board state
   const applyLocalAction = (action) => {
     const result = applyAction(
-      { board, players, currentPlayer, winCondition, gridSize, winner, winningLine, moves },
+      { board, players, currentPlayer, winCondition, gridSize, winner, winningLine, moves, arcane },
       { ...action, player: currentPlayer }
     );
     if (!result.ok) {
@@ -301,6 +407,7 @@ const Game = () => {
     setCurrentPlayer(next.currentPlayer);
     setWinningLine(next.winningLine);
     setMoves(next.moves);
+    setArcaneState(next.arcane ?? null);
     if (next.winner) setWinner(next.winner);
     return next;
   };
@@ -333,6 +440,8 @@ const Game = () => {
       if (selectedCube === key) {
         setSelectedCube(null);
         setDisconnectedCubes([]);
+      } else if (isFrozen(arcane, key)) {
+        showToast(ERRORS.FROZEN, 'info');
       } else if (!canLiftCube(board, key)) {
         warnStuckCube(key);
       } else {
@@ -421,6 +530,7 @@ const Game = () => {
     setWinningLine([]);
     setInvalidMoveMessage('');
     setMoves([]);
+    if (arcane) setArcaneState({ ...arcane, statuses: {} });
     setGameStartTime(Date.now());
   };
 
@@ -446,6 +556,8 @@ const Game = () => {
       setWinningLine([]);
       setInvalidMoveMessage('');
       setDisconnectedCubes([]);
+      // Arcane: a fresh deck and hands
+      if (arcane) setArcaneState(startTurn(createArcane(players.length, Math.floor(Math.random() * 2 ** 32)), 0));
       setGameStartTime(Date.now());
       // Note: We don't call resetGame() because that sets gameStarted=false
     }
@@ -493,7 +605,8 @@ const Game = () => {
     showToast(`${players[currentPlayer].name}'s turn timed out!`, 'warning');
     setSelectedCube(null);
     setDisconnectedCubes([]);
-    setCurrentPlayer((currentPlayer + 1) % players.length);
+    // The rules pass the turn (and, in Arcane, tick statuses and hand out mana)
+    applyLocalAction({ type: 'skip' });
   };
 
   // Get the dragged cube data for DragOverlay
@@ -542,6 +655,7 @@ const Game = () => {
                 isOnlineMode={isOnlineMode}
                 playerSlot={playerSlot}
                 playerActivity={playerActivity}
+                mana={arcane?.mana}
               />
 
               {turnTimerEnabled && !winner && (!isOnlineMode || turnEndsAt !== null) && (
@@ -557,6 +671,7 @@ const Game = () => {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-4">
+              <SoundToggle />
               <BoardViewToggle view={boardView} onChange={setBoardView} />
               <GameControls
                 onReset={handleReset}
@@ -586,7 +701,22 @@ const Game = () => {
           />
         </div>
 
+        {arcane && spellViewer !== null && spellViewer !== undefined && arcane.hands[spellViewer] && (
+          <SpellHand
+            arcane={arcane}
+            viewer={spellViewer}
+            players={players}
+            currentPlayer={currentPlayer}
+            isOnlineMode={isOnlineMode}
+            winner={winner}
+            aiming={aiming}
+            onPick={handlePickCard}
+            onCancel={() => setAiming(null)}
+          />
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-[1fr,340px] gap-2 sm:gap-4">
+          <div ref={shakeRef} className="min-w-0">
           {boardView === '3d' ? (
             <Board3DBoundary
               onError={() => {
@@ -612,8 +742,13 @@ const Game = () => {
                   players={players}
                   playerCursors={showPlayerCursors ? playerCursors : {}}
                   currentPlayerSlot={playerSlot}
-                  dragEnabled={!winner && isYourTurn && isMovementPhase()}
+                  dragEnabled={!winner && isYourTurn && isMovementPhase() && !aiming}
                   gridSize={gridSize}
+                  statuses={arcane?.statuses}
+                  spellTargets={spellTargets}
+                  spellColor={aimingSpell ? SPELL_THEME[aimingSpell].color : null}
+                  fxEvents={fxEvents}
+                  reducedMotion={reducedMotion}
                 />
               </Suspense>
             </Board3DBoundary>
@@ -632,13 +767,19 @@ const Game = () => {
               currentPlayerSlot={playerSlot}
               currentPlayer={currentPlayer}
               activeDragCube={draggingCubeKey}
-              dragEnabled={!winner && isYourTurn && isMovementPhase()}
+              dragEnabled={!winner && isYourTurn && isMovementPhase() && !aiming}
               onCellSizeChange={setCellPx}
               gridSize={gridSize}
               playerPresence={isOnlineMode ? playerPresence : {}}
               pings={isOnlineMode ? pings : []}
+              statuses={arcane?.statuses}
+              spellTargets={spellTargets}
+              spellColor={aimingSpell ? SPELL_THEME[aimingSpell].color : null}
+              fxEvents={fxEvents}
+              reducedMotion={reducedMotion}
             />
           )}
+          </div>
 
           <div className="space-y-3 sm:space-y-4 flex flex-col">
             <GameInfo

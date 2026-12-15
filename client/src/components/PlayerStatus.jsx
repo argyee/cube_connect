@@ -1,7 +1,8 @@
 import React from 'react';
 import { Circle } from 'lucide-react';
+import { ManaOrbs } from '../spells/SpellHand';
 
-const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, playerActivity = {} }) => {
+const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, playerActivity = {}, mana = null }) => {
   const isPlayerActive = (playerId) => {
     const lastActive = playerActivity[playerId];
     if (!lastActive) return false;
@@ -49,6 +50,11 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
               <div className={isCurrentPlayer ? 'text-white text-[10px] sm:text-xs' : 'text-slate-500 text-[10px] sm:text-xs'}>
                 {player.out ? 'Left the game' : player.cubesLeft > 0 ? `${player.cubesLeft} cubes` : 'Moving'}
               </div>
+              {mana && !player.out && (
+                <div className="mt-0.5 leading-none">
+                  <ManaOrbs mana={mana[idx] ?? 0} size="sm" />
+                </div>
+              )}
             </div>
           </div>
         );

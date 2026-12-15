@@ -51,9 +51,12 @@ export const clientEvents = {
   setNotReady: inRoom,
   setTimerEnabled: z.object({ roomCode, enabled: z.boolean() }),
   setGameMode: z.object({ roomCode, mode: z.enum(GAME_MODE_IDS) }),
+  setArcane: z.object({ roomCode, enabled: z.boolean() }),
   place: z.object({ roomCode, row: z.number(), col: z.number() }),
   move: z.object({ roomCode, from: position, to: position }),
   skipTurn: inRoom,
+  // Arcane: cast the card at this index in your hand; the rules check the rest
+  castSpell: z.object({ roomCode, card: z.number().int().min(0).max(9), target: position.optional() }),
   voteRematch: z.object({ roomCode, vote: z.boolean() }),
   cursorMove: z.object({
     roomCode,

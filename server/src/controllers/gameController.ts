@@ -1,6 +1,6 @@
 import roomManager, { roomSettings, type PlayerRemovedEvent } from '../services/roomManager.ts';
 import logger from '../utils/logger.ts';
-import { applyAction, removePlayer, type GameState } from '../../../shared/rules/index.ts';
+import { applyAction, removePlayer, publicArcane, type GameState } from '../../../shared/rules/index.ts';
 import { restartTurnTimer, clearTurnTimer } from '../services/turnTimer.ts';
 import type { ClientEventPayload as Payload } from '../protocol/events.ts';
 import type { GameServer, GameSocket, Room } from '../types.ts';
@@ -8,13 +8,18 @@ import type { GameServer, GameSocket, Room } from '../types.ts';
 type Ack = (error: string | null, data?: { playerSlot: number }) => void;
 type GameAction =
   | { type: 'skip' }
+  | { type: 'cast'; card: number; target?: { row: number; col: number } }
   | { type: 'place'; row: number; col: number }
   | { type: 'move'; from: { row: number; col: number }; to: { row: number; col: number } };
+
+// What players see: the Arcane deck order and seed stay on the server
+export const publicState = (gameState: GameState): GameState =>
+  gameState.arcane ? { ...gameState, arcane: publicArcane(gameState.arcane) } : gameState;
 
 // Send the authoritative state to everyone in the room. serverTime lets
 // clients correct for clock differences when counting down to turnEndsAt.
 const broadcastGameState = (io: GameServer, roomCode: string, gameState: GameState) => {
-  io.to(roomCode).emit('gameStateUpdate', { gameState, serverTime: Date.now() });
+  io.to(roomCode).emit('gameStateUpdate', { gameState: publicState(gameState), serverTime: Date.now() });
 };
 
 // What every client needs to know about a room: its size and the settings the
@@ -46,7 +51,7 @@ const sendGameStarted = (io: GameServer, room: Room) => {
   for (const player of room.players) {
     io.to(player.socketId).emit('gameStarted', {
       ...roomInfo(room),
-      gameState: room.gameState,
+      gameState: publicState(room.gameState),
       playerSlot: player.slot,
       timerEnabled: room.timerEnabled,
       serverTime: Date.now()
@@ -119,7 +124,10 @@ const runGameAction = (
     logger.info(`Game won in ${roomCode}: ${room.gameState.winner.name}`);
   }
 
-  restartTimer(io, room);
+  // A spell or a Haste action keeps the turn: its countdown carries on
+  if (room.gameState.currentPlayer !== before.currentPlayer || room.gameState.winner !== before.winner) {
+    restartTimer(io, room);
+  }
   broadcastGameState(io, roomCode, room.gameState);
 };
 
@@ -237,6 +245,10 @@ export const handleMove = (socket: GameSocket, io: GameServer, { roomCode, from,
   runGameAction(socket, io, roomCode, { type: 'move', from, to });
 };
 
+export const handleCastSpell = (socket: GameSocket, io: GameServer, { roomCode, card, target }: Payload<'castSpell'>) => {
+  runGameAction(socket, io, roomCode, target ? { type: 'cast', card, target } : { type: 'cast', card });
+};
+
 export const handleDisconnect = (socket: GameSocket, io: GameServer) => {
   logger.info(`Disconnect handler triggered`);
   const result = roomManager.leaveRoom(socket.id);
@@ -282,7 +294,7 @@ export const handleReconnect = (socket: GameSocket, io: GameServer, { roomCode, 
   if (result.room.gameState) {
     socket.emit('gameStarted', {
       ...roomInfo(result.room),
-      gameState: result.room.gameState,
+      gameState: publicState(result.room.gameState),
       playerSlot: result.playerSlot,
       timerEnabled: result.room.timerEnabled,
       serverTime: Date.now()
@@ -383,6 +395,27 @@ export const handleSetGameMode = (socket: GameSocket, io: GameServer, { roomCode
   }
 
   const result = roomManager.setGameMode(roomCode, mode);
+  if (!result.success) {
+    socket.emit('error', { message: result.error });
+    return;
+  }
+  io.to(roomCode).emit('roomSettingsChanged', { settings: result.settings });
+};
+
+// The host switches spells (Arcane) on or off in the lobby
+export const handleSetArcane = (socket: GameSocket, io: GameServer, { roomCode, enabled }: Payload<'setArcane'>) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) {
+    socket.emit('error', { message: 'Room not found' });
+    return;
+  }
+  if (getSocketSlot(room, socket) !== 0) {
+    logger.warn(`Non-host attempted to change spells in ${roomCode}`);
+    socket.emit('error', { message: 'Only the host can change spells' });
+    return;
+  }
+
+  const result = roomManager.setArcane(roomCode, enabled);
   if (!result.success) {
     socket.emit('error', { message: result.error });
     return;
