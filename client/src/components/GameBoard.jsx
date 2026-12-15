@@ -6,6 +6,8 @@ import { getCubeKey, getMoveTargets } from '@shared/rules';
 import { GRID_SIZE } from '../utils/constants';
 import { findPlayerById } from '../utils/playerUtils';
 import { getFocusWindow, fullWindow, isWholeBoard } from '../utils/boardView';
+import { orderLine } from '@shared/view/boardEvents';
+import { useBoardFx } from '../board/useBoardFx';
 
 // Below this board-card width the whole board would not fit at full size, so it
 // fits itself to the screen instead (phones, small tablets)
@@ -34,7 +36,9 @@ const GameBoard = ({
   currentPlayer,
   activeDragCube,
   dragEnabled = true,
-  onCellSizeChange
+  onCellSizeChange,
+  playerPresence = {}, // other players' picked-up cube and drag square, by player id
+  pings = []
 }) => {
   const [zoom, setZoom] = useState(1); // Desktop zoom: 0.5 to 2 in 0.25 steps
   const [showWhole, setShowWhole] = useState(false); // Phone: whole board instead of the cubes' area
@@ -90,6 +94,36 @@ const GameBoard = ({
   }, [cellPx, onCellSizeChange]);
 
   const winningSet = new Set(winningLine);
+
+  // Animations for the latest place or move
+  const fx = useBoardFx(board, { activeDragCube, selectedCube });
+  const step = cellPx + CELL_GAP; // px from one square to the next
+
+  // Win: the order the light sweeps along the line, and the winner's colour
+  const winOrder = useMemo(() => new Map(orderLine(winningLine).map((key, i) => [key, i])), [winningLine]);
+  const winColor = winningLine.length ? findPlayerById(board[winningLine[0]], players)?.color : null;
+
+  // Other players' presence, looked up by square. All of it is in grid squares.
+  const { remoteSelects, dragGhosts, pingsByKey } = useMemo(() => {
+    const colorOf = (playerId) => findPlayerById(Number(playerId), players)?.color;
+    const remoteSelects = {};
+    const dragGhosts = {};
+    for (const [playerId, presence] of Object.entries(playerPresence)) {
+      if (String(playerId) === String(currentPlayerSlot)) continue;
+      const color = colorOf(playerId);
+      if (!color) continue;
+      if (presence?.select) remoteSelects[getCubeKey(presence.select.row, presence.select.col)] = color;
+      if (presence?.drag) dragGhosts[getCubeKey(presence.drag.row, presence.drag.col)] = color;
+    }
+    const pingsByKey = {};
+    for (const ping of pings) {
+      const color = colorOf(ping.playerId);
+      if (!color) continue;
+      const key = getCubeKey(ping.row, ping.col);
+      (pingsByKey[key] ||= []).push({ id: ping.id, color });
+    }
+    return { remoteSelects, dragGhosts, pingsByKey };
+  }, [playerPresence, pings, players, currentPlayerSlot]);
 
   // While a cube is picked up (dragged or selected), mark where it can go
   const movingCube = dragEnabled ? activeDragCube || selectedCube : null;
@@ -222,6 +256,14 @@ const GameBoard = ({
                   activeDragCube={activeDragCube}
                   dragEnabled={dragEnabled}
                   isWinningCube={winningSet.has(getCubeKey(row, col))}
+                  winIndex={winOrder.get(getCubeKey(row, col)) ?? -1}
+                  winColor={winColor}
+                  dimmed={winningLine.length > 0 && !winningSet.has(getCubeKey(row, col))}
+                  fx={fx[getCubeKey(row, col)]}
+                  step={step}
+                  remoteSelectColor={remoteSelects[getCubeKey(row, col)]}
+                  ghostColor={dragGhosts[getCubeKey(row, col)]}
+                  cellPings={pingsByKey[getCubeKey(row, col)]}
                   isMoveTarget={moveTargets.has(getCubeKey(row, col))}
                   cellSize={cellSize}
                 />
@@ -251,6 +293,14 @@ const BoardCell = ({
   activeDragCube,
   dragEnabled,
   isWinningCube,
+  winIndex,
+  winColor,
+  dimmed,
+  fx,
+  step,
+  remoteSelectColor,
+  ghostColor,
+  cellPings,
   isMoveTarget,
   cellSize
 }) => {
@@ -282,6 +332,10 @@ const BoardCell = ({
   const hasCursor = cursorData && (Date.now() - cursorData[1].timestamp < 3000);
   const cursorPlayer = hasCursor ? findPlayerById(parseInt(cursorData[0]), players) : null;
 
+  // The cube's entrance: drop in, glide from its old square, or settle
+  const fxClass = fx ? { place: 'cc-drop', glide: 'cc-glide', settle: 'cc-settle' }[fx.kind] : '';
+  const fxStyle = fx?.kind === 'glide' ? { '--cc-dx': `${fx.dCol * step}px`, '--cc-dy': `${fx.dRow * step}px` } : undefined;
+
   return (
     <div
       ref={setNodeRef}
@@ -291,14 +345,17 @@ const BoardCell = ({
       className={`
         relative ${isBeingDragged ? '' : 'transition-colors'}
         ${isSelected ? 'ring-2 ring-yellow-400 z-10' : ''}
-        ${isWinningCube ? 'ring-2 ring-emerald-400 z-20' : ''}
-        ${showCube ? 'shadow-sm hover:brightness-110' : 'bg-white hover:bg-slate-50'}
+        ${isWinningCube ? 'z-20' : ''}
+        ${dimmed && showCube ? 'cc-dim' : ''}
+        ${showCube && !fx ? 'shadow-sm hover:brightness-110' : 'bg-white hover:bg-slate-50'}
         ${isOver && !hasCube ? (isMoveTarget ? 'bg-blue-200 cursor-copy' : 'bg-red-50 cursor-not-allowed') : 'cursor-pointer'}
       `}
       style={{
         width: cellSize,
         height: cellSize,
-        backgroundColor: showCube && player ? player.color : undefined,
+        // While the cube animates in, the square stays empty underneath it
+        backgroundColor: showCube && player && !fx ? player.color : undefined,
+        zIndex: fx ? 30 : undefined,
         // Squares the picked-up cube can move to
         boxShadow: isMoveTarget && !isOver ? 'inset 0 0 0 2px rgba(59, 130, 246, 0.45)' : undefined,
         opacity: isDisconnected ? 0.85 : 1,
@@ -310,37 +367,50 @@ const BoardCell = ({
     >
       {/* Render cube if present; hide visually while dragging to avoid dnd-kit churn */}
       {hasCube && player && (
-        <Cube
-          cubeKey={key}
-          color={player.color}
-          isSelected={isSelected}
-          isDisconnected={isDisconnected}
-          isOwnedByCurrentPlayer={isCurrentPlayersCube}
-          cubeSize={cellSize}
-          onDragStart={() => {}}
-          style={{ opacity: isBeingDragged ? 0 : 1, transition: 'none' }}
-        />
+        // Keyed by the effect so each new place or move replays its animation
+        <div key={fx ? fx.id : 'still'} className={`w-full h-full ${fxClass}`} style={fxStyle}>
+          <Cube
+            cubeKey={key}
+            color={player.color}
+            isSelected={isSelected}
+            isDisconnected={isDisconnected}
+            isOwnedByCurrentPlayer={isCurrentPlayersCube}
+            cubeSize={cellSize}
+            onDragStart={() => {}}
+            style={{ opacity: isBeingDragged ? 0 : 1, transition: 'none' }}
+          />
+        </div>
       )}
 
-      {/* Winning line highlight */}
-      {isWinningCube && (
-        <>
-          <div
-            className="absolute inset-0 rounded animate-pulse pointer-events-none"
-            style={{
-              border: '3px solid rgb(34, 197, 94)',
-              boxShadow: '0 0 20px rgba(34, 197, 94, 0.8), 0 0 40px rgba(34, 197, 94, 0.5), inset 0 0 10px rgba(34, 197, 94, 0.4)'
-            }}
-          />
-          <div
-            className="absolute inset-1 rounded pointer-events-none"
-            style={{
-              background: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4), transparent)',
-              border: '1px solid rgba(34, 197, 94, 0.5)'
-            }}
-          />
-        </>
+      {/* Dust puff where a placed cube lands */}
+      {fx?.kind === 'place' && player && (
+        <div key={`puff-${fx.id}`} className="cc-puff" style={{ '--cc-fx-color': player.color }} />
       )}
+
+      {/* Winning line: a light sweeps along it, then it glows in the winner's colour */}
+      {isWinningCube && (
+        <div className="absolute inset-0 pointer-events-none" style={{ '--cc-delay': `${Math.max(winIndex, 0) * 90}ms`, '--cc-fx-color': winColor || '#22c55e' }}>
+          <div className="cc-win-glow" />
+          <div className="cc-win-sweep" />
+        </div>
+      )}
+
+      {/* Another player picked this cube up */}
+      {remoteSelectColor && hasCube && (
+        <div className="cc-remote-select z-10" style={{ '--cc-fx-color': remoteSelectColor }} />
+      )}
+
+      {/* Another player is dragging a cube over this square */}
+      {ghostColor && <div className="cc-ghost z-10" style={{ '--cc-fx-color': ghostColor }} />}
+
+      {/* Pings on this square */}
+      {cellPings && cellPings.map(ping => (
+        <div key={ping.id} className="absolute inset-0 z-30 pointer-events-none" style={{ '--cc-fx-color': ping.color }}>
+          <div className="cc-ping-dot" />
+          <div className="cc-ping" />
+          <div className="cc-ping cc-ping-late" />
+        </div>
+      ))}
 
       {/* Disconnected cube warning overlay */}
       {isDisconnected && (

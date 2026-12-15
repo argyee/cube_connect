@@ -263,3 +263,24 @@ test('a player dropping out of a finished game changes who the vote waits for', 
   rejoined.emit('voteRematch', { roomCode, vote: true });
   assert.equal((await restart).gameState.currentPlayer, 1);
 });
+
+test('selections, drag squares and pings reach the other players as grid squares', async () => {
+  const { host, guest, roomCode } = await startTwoPlayerGame();
+  let hostEchoes = 0;
+  host.on('playerPresence', () => hostEchoes++);
+
+  const ping = next(guest, 'playerPresence');
+  host.emit('presence', { roomCode, kind: 'ping', row: 3, col: 7 });
+  assert.deepEqual(await ping, { playerId: 0, kind: 'ping', row: 3, col: 7 });
+
+  const cleared = next(host, 'playerPresence');
+  guest.emit('presence', { roomCode, kind: 'select', row: null, col: null });
+  assert.deepEqual(await cleared, { playerId: 1, kind: 'select', row: null, col: null });
+
+  // Half a square counts as no square
+  const half = next(guest, 'playerPresence');
+  host.emit('presence', { roomCode, kind: 'drag', row: 4, col: null });
+  assert.deepEqual(await half, { playerId: 0, kind: 'drag', row: null, col: null });
+
+  assert.equal(hostEchoes, 1, 'the sender does not get its own presence back');
+});

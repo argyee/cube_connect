@@ -17,3 +17,11 @@ export const ROOM_CODE_PATTERN = /^[0-9A-F]{6}$/;
 /** The only emotes players can send. */
 export const EMOTES = ['👍', '👎', '😊', '😢', '🤔', '🎉', '😮', '👏'] as const;
 export type Emote = (typeof EMOTES)[number];
+
+/**
+ * Presence a player shares while they think, in grid squares so every view
+ * (2D or 3D) can draw it: the cube they picked up, the square their drag is
+ * over, and a ping on a square. A null square clears it.
+ */
+export const PRESENCE_KINDS = ['select', 'drag', 'ping'] as const;
+export type PresenceKind = (typeof PRESENCE_KINDS)[number];

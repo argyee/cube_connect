@@ -426,6 +426,23 @@ export const handleCursorMove = (socket: GameSocket, { roomCode, row, col }: Pay
   socket.to(roomCode).emit('playerCursorMove', { playerId: playerSlot, row, col });
 };
 
+// Selection, drag square or ping: relay to the other players in the room.
+// Squares are grid positions so any board view can draw them.
+export const handlePresence = (socket: GameSocket, { roomCode, kind, row, col }: Payload<'presence'>) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) return;
+  const playerSlot = getSocketSlot(room, socket);
+  if (playerSlot === -1) return;
+  // A square needs both coordinates; anything else clears
+  const onSquare = row !== null && col !== null;
+  socket.to(roomCode).emit('playerPresence', {
+    playerId: playerSlot,
+    kind,
+    row: onSquare ? row : null,
+    col: onSquare ? col : null
+  });
+};
+
 // Emote reaction: broadcast to everyone in the room
 export const handleSendEmote = (socket: GameSocket, io: GameServer, { roomCode, emote }: Payload<'sendEmote'>) => {
   const room = roomManager.getRoom(roomCode);

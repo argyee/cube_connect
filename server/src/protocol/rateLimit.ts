@@ -12,6 +12,8 @@ export interface Limit {
 export const LIMITS = {
   // The client sends at most one cursor update per 50 ms (20/s)
   cursor: { max: 30, windowMs: 1000 },
+  // Selections, drag squares and pings; the client sends at most ~10/s
+  presence: { max: 20, windowMs: 1000 },
   emote: { max: 5, windowMs: 5000 },
   game: { max: 10, windowMs: 1000 },
   room: { max: 10, windowMs: 10_000 }
