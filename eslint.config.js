@@ -85,5 +85,10 @@ export default [
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn'
     }
+  },
+  {
+    // react-three-fiber elements take three.js props (args, castShadow, ...)
+    files: ['client/src/components/board3d/**/*.{js,jsx}'],
+    rules: { 'react/no-unknown-property': 'off' }
   }
 ];
