@@ -188,9 +188,21 @@ docker ps | grep cube-connect  # Look for "(healthy)" status
 ### Docker Approach (Recommended)
 
 ```bash
-docker build -t cube-connect:latest .
-docker-compose up -d
+docker compose up -d --build
 ```
+
+`docker compose` builds and runs its own image (named after the folder, such as `cube_connect-cube-connect`), so a separate `docker build -t cube-connect:latest .` does not change what runs.
+
+### Deploying an update
+
+On the server, from the checkout:
+
+```bash
+./deploy.sh             # pull main, build while the old version keeps serving, swap, check /health
+./deploy.sh --rollback  # go back to the build that ran before the last deploy
+```
+
+If the new build doesn't answer `/health` within 60 seconds, the script switches back to the previous build by itself.
 
 ### Manual Build
 
