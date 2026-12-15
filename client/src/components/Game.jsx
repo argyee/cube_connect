@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useGame } from '../context/useGame';
 import { DragOverlay, useDndContext } from '@dnd-kit/core';
 import GameBoard from './GameBoard';
@@ -9,10 +9,14 @@ import GameInfo from './GameInfo';
 import MoveHistory from './MoveHistory';
 import TurnTimer from './TurnTimer';
 import EmotePanel from './EmotePanel';
+import { BoardViewToggle, Board3DBoundary, loadBoard3D, useBoardView } from './BoardViewSwitch';
 import { applyAction, canLiftCube, getDisconnectedCubes, getCubeKey, parseCubeKey } from '@shared/rules';
 import { generateRandomBoard } from '../utils/boardGeneration';
 import logger from '../utils/logger';
 import { toast } from 'react-toastify';
+
+// Only players who switch to 3D download it
+const Board3D = lazy(loadBoard3D);
 
 const Game = () => {
   const {
@@ -62,6 +66,7 @@ const Game = () => {
   } = useGame();
 
   const [disconnectedCubes, setDisconnectedCubes] = useState([]);
+  const [boardView, setBoardView] = useBoardView(); // '2d' or '3d', this player's choice
   const [, setHoveredCube] = useState(null);
   const [wasConnected, setWasConnected] = useState(isConnected);
   // Set when a game begins on an empty board (not when returning to one in progress)
@@ -552,6 +557,7 @@ const Game = () => {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-4">
+              <BoardViewToggle view={boardView} onChange={setBoardView} />
               <GameControls
                 onReset={handleReset}
                 onRandomBoard={handleRandomBoard}
@@ -581,26 +587,58 @@ const Game = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr,340px] gap-2 sm:gap-4">
-          <GameBoard
-            board={board}
-            selectedCube={selectedCube}
-            disconnectedCubes={disconnectedCubes}
-            winningLine={winningLine}
-            onCellClick={handleCellClick}
-            onDrop={handleDrop}
-            onCubeHover={handleCubeHover}
-            onCubeLeave={handleCubeLeave}
-            players={players}
-            playerCursors={showPlayerCursors ? playerCursors : {}}
-            currentPlayerSlot={playerSlot}
-            currentPlayer={currentPlayer}
-            activeDragCube={draggingCubeKey}
-            dragEnabled={!winner && isYourTurn && isMovementPhase()}
-            onCellSizeChange={setCellPx}
-            gridSize={gridSize}
-            playerPresence={isOnlineMode ? playerPresence : {}}
-            pings={isOnlineMode ? pings : []}
-          />
+          {boardView === '3d' ? (
+            <Board3DBoundary
+              onError={() => {
+                toast.error('The 3D board could not start on this device, so it is back to 2D.');
+                setBoardView('2d');
+              }}
+            >
+              <Suspense
+                fallback={
+                  <div className="bg-slate-700 rounded-lg shadow-lg flex items-center justify-center text-slate-200 text-sm" style={{ height: 'clamp(340px, min(72svh, 130vw), 860px)' }}>
+                    Loading the 3D board…
+                  </div>
+                }
+              >
+                <Board3D
+                  board={board}
+                  selectedCube={selectedCube}
+                  disconnectedCubes={disconnectedCubes}
+                  winningLine={winningLine}
+                  onCellClick={handleCellClick}
+                  onCubeHover={handleCubeHover}
+                  onCubeLeave={handleCubeLeave}
+                  players={players}
+                  playerCursors={showPlayerCursors ? playerCursors : {}}
+                  currentPlayerSlot={playerSlot}
+                  dragEnabled={!winner && isYourTurn && isMovementPhase()}
+                  gridSize={gridSize}
+                />
+              </Suspense>
+            </Board3DBoundary>
+          ) : (
+            <GameBoard
+              board={board}
+              selectedCube={selectedCube}
+              disconnectedCubes={disconnectedCubes}
+              winningLine={winningLine}
+              onCellClick={handleCellClick}
+              onDrop={handleDrop}
+              onCubeHover={handleCubeHover}
+              onCubeLeave={handleCubeLeave}
+              players={players}
+              playerCursors={showPlayerCursors ? playerCursors : {}}
+              currentPlayerSlot={playerSlot}
+              currentPlayer={currentPlayer}
+              activeDragCube={draggingCubeKey}
+              dragEnabled={!winner && isYourTurn && isMovementPhase()}
+              onCellSizeChange={setCellPx}
+              gridSize={gridSize}
+              playerPresence={isOnlineMode ? playerPresence : {}}
+              pings={isOnlineMode ? pings : []}
+            />
+          )}
 
           <div className="space-y-3 sm:space-y-4 flex flex-col">
             <GameInfo
