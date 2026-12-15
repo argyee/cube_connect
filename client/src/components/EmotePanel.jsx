@@ -35,7 +35,7 @@ const EmotePanel = ({ onSendEmote, playerEmotes, players }) => {
       {/* Emote Button */}
       <button
         onClick={() => setShowPanel(!showPanel)}
-        className={`flex items-center gap-2 ${showPanel ? 'bg-blue-600' : 'bg-slate-600'} hover:bg-blue-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-colors text-sm`}
+        className={`flex items-center gap-2 ${showPanel ? 'bg-blue-600' : 'bg-slate-600'} hover:bg-blue-700 text-white px-2.5 sm:px-4 py-2 rounded-lg transition-colors text-sm`}
         title="Send Emote"
       >
         <Smile size={16} />
