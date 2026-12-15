@@ -21,21 +21,35 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
   const [roomCubesPerPlayer, setRoomCubesPerPlayer] = useState(INITIAL_CUBES);
   const [isOnlineMode, setIsOnlineMode] = useState(false);
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
+  // Mode and what the game is played with (board size, cubes, win line, turn length)
+  const [roomSettings, setRoomSettings] = useState(null);
   // After a win: who wants to play again, and how many players the vote needs
   const [rematch, setRematch] = useState({ votes: [], needed: 0 });
 
   // --- Server events ---
 
-  useSocketEvent(socket, 'roomCreated', ({ roomCode: code, maxPlayers, cubesPerPlayer }) => {
+  const applySettings = (settings) => {
+    setRoomSettings(settings);
+    setRoomCubesPerPlayer(settings.cubesPerPlayer);
+    setTurnTimerEnabled(settings.timerEnabled);
+  };
+
+  useSocketEvent(socket, 'roomSettingsChanged', ({ settings }) => {
+    logger.info('useRoom', 'Room settings changed', settings);
+    applySettings(settings);
+  });
+
+  useSocketEvent(socket, 'roomCreated', ({ roomCode: code, maxPlayers, cubesPerPlayer, settings }) => {
     logger.info('useRoom', 'Room created', { code, maxPlayers, cubesPerPlayer });
     setRoomCode(code);
     setIsInRoom(true);
     setPlayerReadyStatus({});
     if (maxPlayers) setRoomMaxPlayers(maxPlayers);
     if (cubesPerPlayer) setRoomCubesPerPlayer(cubesPerPlayer);
+    if (settings) applySettings(settings);
   });
 
-  useSocketEvent(socket, 'roomJoined', ({ roomCode: code, playerSlot: slot, players, maxPlayers, cubesPerPlayer }) => {
+  useSocketEvent(socket, 'roomJoined', ({ roomCode: code, playerSlot: slot, players, maxPlayers, cubesPerPlayer, settings }) => {
     logger.info('useRoom', 'Room joined', { code, slot, playerCount: players.length, maxPlayers, cubesPerPlayer });
     setRoomCode(code);
     setPlayerSlot(slot);
@@ -44,6 +58,7 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
     setPlayerReadyStatus(readyStatusFrom(players));
     if (maxPlayers) setRoomMaxPlayers(maxPlayers);
     if (cubesPerPlayer) setRoomCubesPerPlayer(cubesPerPlayer);
+    if (settings) applySettings(settings);
   });
 
   useSocketEvent(socket, 'playerJoined', ({ players }) => setRoomPlayers(players));
@@ -65,7 +80,8 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
     setTurnTimerEnabled(enabled);
   });
 
-  useSocketEvent(socket, 'gameStarted', ({ timerEnabled, playerSlot: slot }) => {
+  useSocketEvent(socket, 'gameStarted', ({ timerEnabled, playerSlot: slot, settings }) => {
+    if (settings) setRoomSettings(settings);
     if (typeof timerEnabled === 'boolean') setTurnTimerEnabled(timerEnabled);
     if (typeof slot === 'number') setPlayerSlot(slot);
     // A new game (first or rematch) starts with no votes
@@ -170,6 +186,7 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
     setRoomCode('');
     setPlayerSlot(null);
     setRoomPlayers([]);
+    setRoomSettings(null);
     setIsOnlineMode(false);
   };
 
@@ -212,6 +229,13 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
   // After a win: ask for (or take back) a rematch. It starts once everyone agrees.
   const voteRematch = (vote) => emitToRoom('voteRematch', { vote });
 
+  // Only the host picks the mode, before the game starts; the server enforces it too
+  const setGameMode = (mode) => {
+    if (playerSlot === 0 && emitToRoom('setGameMode', { mode })) {
+      logger.info('useRoom', 'Host changed the mode', { mode });
+    }
+  };
+
   // Only the host can change the timer; the server enforces it too
   const setTimerEnabledOnline = (enabled) => {
     if (playerSlot === 0 && emitToRoom('setTimerEnabled', { enabled })) {
@@ -244,6 +268,8 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
     moveCube,
     skipTurn,
     setTimerEnabledOnline,
+    roomSettings,
+    setGameMode,
     emitToRoom
   };
 };

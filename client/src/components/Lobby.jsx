@@ -4,6 +4,7 @@ import { useGame } from '../context/useGame';
 import { Users, Copy, CheckCircle, Settings, HelpCircle } from 'lucide-react';
 import HowToPlay, { shouldShowRulesOnFirstVisit } from './HowToPlay';
 import { PLAYER_COLORS, MIN_PLAYERS } from '../utils/constants';
+import { GAME_MODES, GAME_MODE_IDS, getGameMode, resolveModeSettings } from '@shared/rules';
 
 const Lobby = () => {
   const navigate = useNavigate();
@@ -19,7 +20,11 @@ const Lobby = () => {
     winCondition,
     roomMaxPlayers,
     roomCubesPerPlayer,
-    playerReadyStatus
+    playerReadyStatus,
+    roomSettings,
+    setGameMode,
+    turnTimerEnabled,
+    setTimerEnabledOnline
   } = useGame();
 
   const [copied, setCopied] = React.useState(null); // 'code' | 'link' | null
@@ -67,6 +72,14 @@ const Lobby = () => {
   const canStart = hasEnoughPlayers && allPlayersReady;
   const isHost = playerSlot === 0;
 
+  // The mode and what the game will be played with. Before the server's first
+  // answer arrives, show Classic with the room's own settings.
+  const settings = roomSettings
+    ? { ...roomSettings, timerEnabled: turnTimerEnabled }
+    : { ...resolveModeSettings('classic', { cubesPerPlayer: roomCubesPerPlayer, winCondition }), timerEnabled: turnTimerEnabled };
+  const mode = getGameMode(settings.mode);
+  const canToggleTimer = isHost && !settings.timerLocked;
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-3 sm:p-4" role="main">
       <div className="bg-white rounded-lg shadow-2xl p-4 sm:p-8 max-w-md w-full">
@@ -75,7 +88,7 @@ const Lobby = () => {
             Waiting for Players
           </h1>
           <p className="text-slate-600 text-xs sm:text-sm">
-            Win Condition: {winCondition} in a row
+            {mode.name} · {settings.winCondition} in a row
           </p>
         </div>
 
@@ -114,21 +127,58 @@ const Lobby = () => {
         <div className="mb-4 sm:mb-6">
           <div className="flex items-center gap-2 mb-2 sm:mb-3">
             <Settings size={16} className="text-slate-600" />
-            <span className="font-medium text-sm sm:text-base text-slate-700">Game Settings</span>
+            <span className="font-medium text-sm sm:text-base text-slate-700">Game Mode</span>
+            {!isHost && <span className="text-xs text-slate-500 ml-auto">The host picks</span>}
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="bg-slate-50 rounded-lg p-2 sm:p-3 text-center">
-              <div className="text-xs text-slate-600 font-medium mb-1">Max Players</div>
-              <div className="text-lg font-bold text-slate-800">{maxPlayers}</div>
-            </div>
-            <div className="bg-slate-50 rounded-lg p-2 sm:p-3 text-center">
-              <div className="text-xs text-slate-600 font-medium mb-1">Cubes Per Player</div>
-              <div className="text-lg font-bold text-slate-800">{roomCubesPerPlayer}</div>
-            </div>
-            <div className="bg-slate-50 rounded-lg p-2 sm:p-3 text-center">
-              <div className="text-xs text-slate-600 font-medium mb-1">Win Condition</div>
-              <div className="text-lg font-bold text-slate-800">{winCondition}</div>
-            </div>
+          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg" role="radiogroup" aria-label="Game mode">
+            {GAME_MODE_IDS.map((id) => {
+              const selected = mode.id === id;
+              return (
+                <button
+                  key={id}
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={!isHost}
+                  onClick={() => !selected && setGameMode(id)}
+                  className={`py-2 rounded-md text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 ${
+                    selected
+                      ? 'bg-white text-slate-900 shadow'
+                      : isHost
+                        ? 'text-slate-600 hover:bg-slate-200'
+                        : 'text-slate-400 cursor-default'
+                  }`}
+                >
+                  {GAME_MODES[id].name}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-slate-500 text-center mt-1.5" aria-live="polite">{mode.tagline}</p>
+
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mt-3">
+            {[
+              ['Board', `${settings.gridSize}×${settings.gridSize}`],
+              ['Cubes', settings.cubesPerPlayer],
+              ['In a row', settings.winCondition]
+            ].map(([label, value]) => (
+              <div key={label} className="bg-slate-50 rounded-lg p-1.5 sm:p-2 text-center">
+                <div className="text-[11px] sm:text-xs text-slate-600 font-medium">{label}</div>
+                <div className="text-sm sm:text-base font-bold text-slate-800">{value}</div>
+              </div>
+            ))}
+            <button
+              onClick={() => setTimerEnabledOnline(!settings.timerEnabled)}
+              disabled={!canToggleTimer}
+              title={settings.timerLocked ? 'Blitz always has a turn timer' : canToggleTimer ? 'Switch the turn timer on or off' : 'Only the host can change this'}
+              className={`rounded-lg p-1.5 sm:p-2 text-center transition-colors ${
+                settings.timerEnabled ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50'
+              } ${canToggleTimer ? 'hover:bg-blue-100 cursor-pointer' : 'cursor-default'}`}
+            >
+              <div className="text-[11px] sm:text-xs text-slate-600 font-medium">Turn timer</div>
+              <div className={`text-sm sm:text-base font-bold ${settings.timerEnabled ? 'text-blue-700' : 'text-slate-400'}`}>
+                {settings.timerEnabled ? `${settings.turnSeconds}s` : 'Off'}
+              </div>
+            </button>
           </div>
         </div>
 

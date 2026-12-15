@@ -23,6 +23,7 @@ import {
   handleSetReady,
   handleSetNotReady,
   handleSetTimerEnabled,
+  handleSetGameMode,
   handlePlayerRemoved,
   handleCursorMove,
   handleSendEmote,
@@ -98,6 +99,7 @@ export const createGameServer = () => {
       setReady: { category: 'room', handler: (data) => handleSetReady(socket, io, data) },
       setNotReady: { category: 'room', handler: (data) => handleSetNotReady(socket, io, data) },
       setTimerEnabled: { category: 'room', handler: (data) => handleSetTimerEnabled(socket, io, data) },
+      setGameMode: { category: 'room', handler: (data) => handleSetGameMode(socket, io, data) },
 
       // Game actions. The server checks every one against the shared rules.
       place: { category: 'game', rejectWith: 'invalidMove', handler: (data) => handlePlace(socket, io, data) },

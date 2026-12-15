@@ -38,7 +38,8 @@ const GameBoard = ({
   dragEnabled = true,
   onCellSizeChange,
   playerPresence = {}, // other players' picked-up cube and drag square, by player id
-  pings = []
+  pings = [],
+  gridSize = GRID_SIZE // squares per side (smaller in Quick and Blitz)
 }) => {
   const [zoom, setZoom] = useState(1); // Desktop zoom: 0.5 to 2 in 0.25 steps
   const [showWhole, setShowWhole] = useState(false); // Phone: whole board instead of the cubes' area
@@ -61,15 +62,15 @@ const GameBoard = ({
   // The area around the cubes; grows during a game and never shrinks
   const previousWindowRef = useRef(null);
   const focusWindow = useMemo(
-    () => getFocusWindow(board, GRID_SIZE, Object.keys(board).length ? previousWindowRef.current : null),
-    [board]
+    () => getFocusWindow(board, gridSize, Object.keys(board).length ? previousWindowRef.current : null),
+    [board, gridSize]
   );
   useEffect(() => {
     previousWindowRef.current = Object.keys(board).length ? focusWindow : null;
   }, [board, focusWindow]);
 
-  const view = isCompact && !showWhole ? focusWindow : fullWindow(GRID_SIZE);
-  const cropped = !isWholeBoard(view, GRID_SIZE);
+  const view = isCompact && !showWhole ? focusWindow : fullWindow(gridSize);
+  const cropped = !isWholeBoard(view, gridSize);
   const rows = Array.from({ length: view.bottom - view.top + 1 }, (_, i) => view.top + i);
   const cols = Array.from({ length: view.right - view.left + 1 }, (_, i) => view.left + i);
 
@@ -128,8 +129,8 @@ const GameBoard = ({
   // While a cube is picked up (dragged or selected), mark where it can go
   const movingCube = dragEnabled ? activeDragCube || selectedCube : null;
   const moveTargets = useMemo(
-    () => (movingCube ? getMoveTargets(board, movingCube, GRID_SIZE) : new Set()),
-    [board, movingCube]
+    () => (movingCube ? getMoveTargets(board, movingCube, gridSize) : new Set()),
+    [board, movingCube, gridSize]
   );
 
   // Corner radii from global CSS vars
@@ -162,7 +163,7 @@ const GameBoard = ({
           {cropped && `Showing ${colLabel(view.left)}${view.top + 1}–${colLabel(view.right)}${view.bottom + 1}`}
         </div>
         {isCompact ? (
-          focusWindow && !isWholeBoard(focusWindow, GRID_SIZE) && (
+          focusWindow && !isWholeBoard(focusWindow, gridSize) && (
             <button
               onClick={() => setShowWhole(prev => !prev)}
               className={toolbarButton}

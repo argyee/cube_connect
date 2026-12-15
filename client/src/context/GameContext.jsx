@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { clearGameState } from '../utils/sessionStorage.js';
+import { DEFAULT_TURN_SECONDS, DEFAULT_MODE } from '@shared/rules';
 import App from '../App';
 import { GameContext } from './useGame.js';
 import { useSocket } from './hooks/useSocket.js';
@@ -31,7 +32,13 @@ export const GameProvider = ({ children }) => {
   // Local settings
   const [debugMode, setDebugMode] = useState(false);
   const [showConnectivityHints, setShowConnectivityHints] = useState(true);
-  const [turnTimerSeconds, setTurnTimerSeconds] = useState(60);
+  // Local games: the turn length of the chosen mode. Online, the room's mode decides.
+  const [localTurnSeconds, setLocalTurnSeconds] = useState(DEFAULT_TURN_SECONDS);
+  const [localMode, setLocalMode] = useState(DEFAULT_MODE);
+  const gameMode = room.isOnlineMode ? room.roomSettings?.mode ?? DEFAULT_MODE : localMode;
+  const turnTimerSeconds = room.isOnlineMode
+    ? room.roomSettings?.turnSeconds ?? DEFAULT_TURN_SECONDS
+    : localTurnSeconds;
   const [showPlayerCursors, setShowPlayerCursors] = useState(true);
 
   const leaveRoom = () => {
@@ -50,6 +57,9 @@ export const GameProvider = ({ children }) => {
 
   const startLocalGame = (config = null) => {
     if (config?.debugMode !== undefined) setDebugMode(config.debugMode);
+    setLocalMode(config?.mode ?? DEFAULT_MODE);
+    setLocalTurnSeconds(config?.turnSeconds ?? DEFAULT_TURN_SECONDS);
+    if (config?.timerEnabled !== undefined) room.setTurnTimerEnabled(config.timerEnabled);
     game.startLocal(config);
     room.setIsOnlineMode(false);
   };
@@ -69,6 +79,8 @@ export const GameProvider = ({ children }) => {
     winningLine: game.winningLine,
     setWinningLine: game.setWinningLine,
     winCondition: game.winCondition,
+    gridSize: game.gridSize,
+    gameMode,
     setWinCondition: game.setWinCondition,
     invalidMoveMessage: game.invalidMoveMessage,
     setInvalidMoveMessage: game.setInvalidMoveMessage,
@@ -99,6 +111,8 @@ export const GameProvider = ({ children }) => {
     isOnlineMode: room.isOnlineMode,
     turnTimerEnabled: room.turnTimerEnabled,
     setTurnTimerEnabled: room.setTurnTimerEnabled,
+    roomSettings: room.roomSettings,
+    setGameMode: room.setGameMode,
     rematchVotes: room.rematchVotes,
     rematchNeeded: room.rematchNeeded,
 
@@ -115,7 +129,6 @@ export const GameProvider = ({ children }) => {
     showConnectivityHints,
     setShowConnectivityHints,
     turnTimerSeconds,
-    setTurnTimerSeconds,
     showPlayerCursors,
     setShowPlayerCursors,
 

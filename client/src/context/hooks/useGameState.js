@@ -1,5 +1,5 @@
 import { useMemo, useReducer } from 'react';
-import { INITIAL_CUBES, WIN_CONDITIONS, generatePlayers } from '../../utils/constants.js';
+import { INITIAL_CUBES, WIN_CONDITIONS, GRID_SIZE, generatePlayers } from '../../utils/constants.js';
 import logger from '../../utils/logger.js';
 import { useSocketEvent } from './useLatest.js';
 
@@ -13,6 +13,8 @@ export const initialGameState = {
   winner: null,
   winningLine: [],
   winCondition: WIN_CONDITIONS.DEFAULT,
+  // Squares per side; smaller in Quick and Blitz
+  gridSize: GRID_SIZE,
   invalidMoveMessage: '',
   gameStarted: false,
   // Online games: the turn deadline on this device's clock, or null
@@ -62,6 +64,7 @@ export const gameReducer = (state, action) => {
         currentPlayer: gameState.currentPlayer,
         players: gameState.players,
         winCondition: gameState.winCondition,
+        gridSize: gameState.gridSize ?? GRID_SIZE,
         gameStarted: true,
         winner: null,
         winningLine: [],
@@ -90,6 +93,7 @@ export const gameReducer = (state, action) => {
         ...state,
         players: config ? config.players : defaultPlayers(),
         winCondition: config ? config.winCondition : state.winCondition,
+        gridSize: config?.gridSize ?? GRID_SIZE,
         board: {},
         currentPlayer: 0,
         selectedCube: null,
@@ -155,6 +159,11 @@ export const useGameState = (socket) => {
 
   useSocketEvent(socket, 'roomJoined', ({ winCondition }) => {
     if (winCondition) actions.setWinCondition(winCondition);
+  });
+
+  // The host picked another mode in the lobby
+  useSocketEvent(socket, 'roomSettingsChanged', ({ settings }) => {
+    if (settings?.winCondition) actions.setWinCondition(settings.winCondition);
   });
 
   useSocketEvent(socket, 'gameStarted', ({ gameState, serverTime }) => {

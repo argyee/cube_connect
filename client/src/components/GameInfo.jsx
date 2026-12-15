@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, Target } from 'lucide-react';
+import { getGameMode } from '@shared/rules';
 
-const GameInfo = ({ winCondition, gameStartTime, players, currentPlayer, debugMode }) => {
+const GameInfo = ({ winCondition, gameMode, gridSize, gameStartTime, players, currentPlayer, debugMode }) => {
   const [elapsedTime, setElapsedTime] = useState(0);
 
   useEffect(() => {
@@ -40,6 +41,11 @@ const GameInfo = ({ winCondition, gameStartTime, players, currentPlayer, debugMo
         <div className="flex-1">
           <p className="text-xs text-slate-600 font-medium">Win Condition</p>
           <p className="text-lg font-bold text-slate-800">{winCondition} in a row</p>
+          {gameMode && gameMode !== 'classic' && (
+            <p className="text-xs text-slate-600">
+              {getGameMode(gameMode).name} mode · {gridSize}×{gridSize} board
+            </p>
+          )}
         </div>
       </div>
 

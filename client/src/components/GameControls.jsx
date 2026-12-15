@@ -13,6 +13,8 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
     showPlayerCursors,
     setShowPlayerCursors,
     playerSlot,
+    turnTimerSeconds,
+    roomSettings,
   } = useGame();
 
   const [showSettings, setShowSettings] = useState(false);
@@ -20,7 +22,9 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
 
   // Only allow timer control for host (slot 0) in online mode
   const isHost = playerSlot === 0;
-  const canControlTimer = !isOnlineMode || isHost;
+  // Blitz is played against the clock: its timer can't be switched off
+  const timerLocked = isOnlineMode && roomSettings?.timerLocked;
+  const canControlTimer = (!isOnlineMode || isHost) && !timerLocked;
 
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -106,8 +110,10 @@ const GameControls = ({ onReset, onRandomBoard, onLeaveGame, debugMode, isOnline
             <label className="flex items-center justify-between mb-3 cursor-pointer">
               <div className="flex items-center gap-2">
                 <Timer size={16} className={turnTimerEnabled ? 'text-blue-600' : 'text-slate-400'} />
-                <span className="text-sm text-slate-700">Turn Timer (60s)</span>
-                {isOnlineMode && !canControlTimer && (
+                <span className="text-sm text-slate-700">Turn Timer ({turnTimerSeconds}s)</span>
+                {timerLocked ? (
+                  <span className="text-xs text-slate-500">(Blitz)</span>
+                ) : isOnlineMode && !canControlTimer && (
                   <span className="text-xs text-slate-500">(Host only)</span>
                 )}
               </div>

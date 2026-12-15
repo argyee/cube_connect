@@ -1,4 +1,4 @@
-import roomManager, { type PlayerRemovedEvent } from '../services/roomManager.ts';
+import roomManager, { roomSettings, type PlayerRemovedEvent } from '../services/roomManager.ts';
 import logger from '../utils/logger.ts';
 import { applyAction, removePlayer, type GameState } from '../../../shared/rules/index.ts';
 import { restartTurnTimer, clearTurnTimer } from '../services/turnTimer.ts';
@@ -17,6 +17,18 @@ const broadcastGameState = (io: GameServer, roomCode: string, gameState: GameSta
   io.to(roomCode).emit('gameStateUpdate', { gameState, serverTime: Date.now() });
 };
 
+// What every client needs to know about a room: its size and the settings the
+// game is (or will be) played with
+const roomInfo = (room: Room) => {
+  const settings = roomSettings(room);
+  return {
+    roomCode: room.code,
+    maxPlayers: room.maxPlayers,
+    cubesPerPlayer: settings.cubesPerPlayer,
+    settings
+  };
+};
+
 // Restart (or clear) the turn timer; on expiry the server skips the turn.
 const restartTimer = (io: GameServer, room: Room) => {
   restartTurnTimer(room, (roomCode) => handleTurnExpired(io, roomCode));
@@ -33,11 +45,9 @@ const sendGameStarted = (io: GameServer, room: Room) => {
   if (!room.gameState) return;
   for (const player of room.players) {
     io.to(player.socketId).emit('gameStarted', {
+      ...roomInfo(room),
       gameState: room.gameState,
-      roomCode: room.code,
       playerSlot: player.slot,
-      maxPlayers: room.maxPlayers,
-      cubesPerPlayer: room.cubesPerPlayer,
       timerEnabled: room.timerEnabled,
       serverTime: Date.now()
     });
@@ -134,18 +144,12 @@ export const handleCreateRoom = (socket: GameSocket, { winCondition, playerCount
   if (result.success) {
     logger.info(`Room created: ${room.code} (player slot ${result.playerSlot})`);
     socket.join(room.code);
-    socket.emit('roomCreated', {
-      roomCode: room.code,
-      maxPlayers: room.maxPlayers,
-      cubesPerPlayer: room.cubesPerPlayer
-    });
+    socket.emit('roomCreated', roomInfo(room));
     socket.emit('roomJoined', {
-      roomCode: room.code,
+      ...roomInfo(room),
       playerSlot: result.playerSlot,
       players: room.players,
-      maxPlayers: room.maxPlayers,
-      cubesPerPlayer: room.cubesPerPlayer,
-      winCondition: room.winCondition
+      winCondition: roomSettings(room).winCondition
     });
   }
 };
@@ -165,12 +169,10 @@ export const handleJoinRoom = (socket: GameSocket, io: GameServer, { roomCode, p
   logger.info(`Player joined room ${roomCode} (slot ${result.playerSlot})`);
   socket.join(roomCode);
   socket.emit('roomJoined', {
-    roomCode,
+    ...roomInfo(result.room),
     playerSlot: result.playerSlot,
     players: result.room.players,
-    maxPlayers: result.room.maxPlayers,
-    cubesPerPlayer: result.room.cubesPerPlayer,
-    winCondition: result.room.winCondition
+    winCondition: roomSettings(result.room).winCondition
   });
 
   // Notify other players
@@ -264,12 +266,10 @@ export const handleReconnect = (socket: GameSocket, io: GameServer, { roomCode, 
   if (callback) callback(null);
   
   socket.emit('roomJoined', {
-    roomCode,
+    ...roomInfo(result.room),
     playerSlot: result.playerSlot,
     players: result.room.players,
-    maxPlayers: result.room.maxPlayers,
-    cubesPerPlayer: result.room.cubesPerPlayer,
-    winCondition: result.room.winCondition
+    winCondition: roomSettings(result.room).winCondition
   });
 
   // Notify other players of reconnection
@@ -281,11 +281,9 @@ export const handleReconnect = (socket: GameSocket, io: GameServer, { roomCode, 
   // If game is in progress, send current game state
   if (result.room.gameState) {
     socket.emit('gameStarted', {
+      ...roomInfo(result.room),
       gameState: result.room.gameState,
-      roomCode: roomCode,
       playerSlot: result.playerSlot,
-      maxPlayers: result.room.maxPlayers,
-      cubesPerPlayer: result.room.cubesPerPlayer,
       timerEnabled: result.room.timerEnabled,
       serverTime: Date.now()
     });
@@ -356,6 +354,11 @@ export const handleSetTimerEnabled = (socket: GameSocket, io: GameServer, { room
     return;
   }
 
+  if (!enabled && roomSettings(room).timerLocked) {
+    socket.emit('error', { message: 'The timer is always on in this mode' });
+    return;
+  }
+
   room.timerEnabled = enabled;
   logger.info(`Host changed timer state to ${room.timerEnabled} in room ${roomCode}`);
   io.to(roomCode).emit('timerStateChanged', { enabled: room.timerEnabled });
@@ -364,6 +367,27 @@ export const handleSetTimerEnabled = (socket: GameSocket, io: GameServer, { room
     restartTimer(io, room);
     broadcastGameState(io, roomCode, room.gameState);
   }
+};
+
+// The host picks Classic, Quick or Blitz in the lobby
+export const handleSetGameMode = (socket: GameSocket, io: GameServer, { roomCode, mode }: Payload<'setGameMode'>) => {
+  const room = roomManager.getRoom(roomCode);
+  if (!room) {
+    socket.emit('error', { message: 'Room not found' });
+    return;
+  }
+  if (getSocketSlot(room, socket) !== 0) {
+    logger.warn(`Non-host attempted to change the mode in ${roomCode}`);
+    socket.emit('error', { message: 'Only the host can change the mode' });
+    return;
+  }
+
+  const result = roomManager.setGameMode(roomCode, mode);
+  if (!result.success) {
+    socket.emit('error', { message: result.error });
+    return;
+  }
+  io.to(roomCode).emit('roomSettingsChanged', { settings: result.settings });
 };
 
 // Called when a disconnected player's grace period runs out and they are removed.

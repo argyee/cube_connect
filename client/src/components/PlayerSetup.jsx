@@ -10,6 +10,7 @@ import {
   PLAYER_COLORS,
   generatePlayers
 } from '../utils/constants';
+import { GAME_MODES, GAME_MODE_IDS, resolveModeSettings, timerOnByDefault } from '@shared/rules';
 
 const PlayerSetup = ({ onBack, onStart }) => {
   const [playerCount, setPlayerCount] = useState(3);
@@ -19,6 +20,10 @@ const PlayerSetup = ({ onBack, onStart }) => {
     Array.from({ length: MAX_PLAYERS }, (_, i) => `Player ${i + 1}`)
   );
   const [debugMode, setDebugMode] = useState(false);
+  const [mode, setMode] = useState('classic');
+  // Quick and Blitz fix the board, cubes and win line; Classic uses the choices below
+  const settings = resolveModeSettings(mode, { cubesPerPlayer, winCondition });
+  const isClassic = mode === 'classic';
 
   const handlePlayerCountChange = (count) => {
     setPlayerCount(count);
@@ -34,17 +39,21 @@ const PlayerSetup = ({ onBack, onStart }) => {
 
   const handleStart = () => {
     const names = playerNames.slice(0, playerCount);
-    const players = generatePlayers(playerCount, names, cubesPerPlayer);
+    const players = generatePlayers(playerCount, names, settings.cubesPerPlayer);
     onStart({
       players,
-      winCondition,
-      cubesPerPlayer,
+      mode,
+      winCondition: settings.winCondition,
+      cubesPerPlayer: settings.cubesPerPlayer,
+      gridSize: settings.gridSize,
+      turnSeconds: settings.turnSeconds,
+      timerEnabled: timerOnByDefault(mode),
       debugMode
     });
   };
 
   const totalCubes = playerCount * cubesPerPlayer;
-  const boardCapacity = 400; // 20x20 grid
+  const boardCapacity = settings.gridSize * settings.gridSize;
   const boardUsage = ((totalCubes / boardCapacity) * 100).toFixed(1);
 
   return (
@@ -61,6 +70,29 @@ const PlayerSetup = ({ onBack, onStart }) => {
         <h1 className="text-2xl sm:text-3xl font-bold text-center mb-6 text-slate-800">
           Setup Local Game
         </h1>
+
+        {/* Game Mode */}
+        <div className="mb-6">
+          <label className="block text-sm font-medium text-slate-700 mb-3">Game Mode</label>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Game mode">
+            {GAME_MODE_IDS.map((id) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={mode === id}
+                onClick={() => setMode(id)}
+                className={`py-3 px-2 rounded-lg font-semibold transition-all ${
+                  mode === id
+                    ? 'bg-purple-600 text-white ring-2 ring-purple-600 ring-offset-2'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {GAME_MODES[id].name}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500 text-center mt-2">{GAME_MODES[mode].tagline}</p>
+        </div>
 
         {/* Player Count Selector */}
         <div className="mb-6">
@@ -112,7 +144,8 @@ const PlayerSetup = ({ onBack, onStart }) => {
           </div>
         </div>
 
-        {/* Cubes Per Player */}
+        {/* Cubes Per Player (Classic only) */}
+        {isClassic && (<>
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-3">
             <Box size={20} className="text-slate-600" />
@@ -164,6 +197,7 @@ const PlayerSetup = ({ onBack, onStart }) => {
             ))}
           </div>
         </div>
+        </>)}
 
         {/* Start Button */}
         <button
@@ -193,7 +227,7 @@ const PlayerSetup = ({ onBack, onStart }) => {
         <div className="mt-4 p-4 bg-slate-50 rounded-lg text-xs text-slate-600">
           <p className="font-semibold mb-2">Game Rules:</p>
           <ul className="list-disc list-inside space-y-1">
-              <li>2-6 players. Get {winCondition} in a row in any direction to win.</li>
+              <li>2-6 players. Get {settings.winCondition} in a row in any direction to win.</li>
               <li>Place cubes adjacent to existing ones.</li>
               <li>When out of cubes, you move an existing one.</li>
               <li>You can only move a cube if all remaining cubes stay connected (vertical/horizontal links only)</li>

@@ -4,7 +4,7 @@
  * protocol/events.ts, so the types and the runtime checks can't drift apart.
  */
 import type { Server, Socket } from 'socket.io';
-import type { GameState } from '../../shared/rules/index.ts';
+import type { GameState, GameModeId, ModeSettings } from '../../shared/rules/index.ts';
 import type { Emote, PresenceKind } from '../../shared/protocol/limits.ts';
 import type { ClientEventName, ClientEventInput } from './protocol/events.ts';
 
@@ -31,6 +31,8 @@ export interface Room {
   gameState: GameState | null;
   started: boolean;
   timerEnabled: boolean;
+  /** Preset picked by the host in the lobby; Classic uses the settings above. */
+  mode: GameModeId;
   createdAt: number;
   /** Keyed by slot. Players here keep their slot until their grace period ends. */
   disconnected: Record<number, DisconnectedPlayer>;
@@ -47,7 +49,14 @@ export type ClientToServerEvents = {
 interface RoomInfo {
   roomCode: string;
   maxPlayers: number;
+  /** For the current mode (a mode can override the room's own setting). */
   cubesPerPlayer: number;
+  settings: RoomSettings;
+}
+
+/** The mode and what the game will be played with, plus whether the timer is on. */
+export interface RoomSettings extends ModeSettings {
+  timerEnabled: boolean;
 }
 
 interface GameStartedPayload extends RoomInfo {
@@ -71,6 +80,7 @@ export interface ServerToClientEvents {
   playerReady: (payload: { playerSlot: number }) => void;
   playerNotReady: (payload: { playerSlot: number }) => void;
   timerStateChanged: (payload: { enabled: boolean }) => void;
+  roomSettingsChanged: (payload: { settings: RoomSettings }) => void;
   gameStarted: (payload: GameStartedPayload) => void;
   gameStateUpdate: (payload: { gameState: GameState; serverTime: number }) => void;
   invalidMove: (payload: Rejection) => void;
