@@ -56,30 +56,15 @@ const TurnTimer = ({
   const player = players[currentPlayer];
 
   return (
-    <div className="flex items-center gap-2 bg-slate-100 rounded-lg px-3 py-2">
-      <Timer
-        size={16}
-        className={isLowTime ? 'text-red-600 animate-pulse' : 'text-slate-600'}
-      />
-
+    <div className={`cc-timer ${isLowTime ? 'is-low' : ''}`} role="timer" aria-label={`${timeLeft} seconds left in ${player?.name}'s turn`}>
+      <Timer size={16} className={isLowTime ? 'animate-pulse' : ''} style={{ color: isLowTime ? 'var(--cc-ember)' : 'var(--cc-gold)' }} aria-hidden="true" />
       <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <span className={`text-sm font-semibold ${isLowTime ? 'text-red-600' : 'text-slate-700'}`}>
-            {timeLeft}s
-          </span>
-          <span className="text-xs text-slate-500">
-            ({player?.name}&apos;s turn)
-          </span>
+        <div className="flex items-baseline gap-2">
+          <span className="cc-timer__secs font-bold tabular-nums">{timeLeft}s</span>
+          <span className="text-xs" style={{ color: 'var(--cc-bone-soft)' }}>{player?.name}&apos;s turn</span>
         </div>
-
-        {/* Progress bar */}
-        <div className="w-32 h-1.5 bg-slate-300 rounded-full overflow-hidden">
-          <div
-            className={`h-full transition-all duration-1000 ease-linear ${
-              isLowTime ? 'bg-red-600' : 'bg-blue-600'
-            }`}
-            style={{ width: `${percentage}%` }}
-          />
+        <div className="cc-timer__track">
+          <div className="cc-timer__fill" style={{ width: `${percentage}%` }} />
         </div>
       </div>
     </div>

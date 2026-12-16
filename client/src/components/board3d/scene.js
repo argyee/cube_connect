@@ -44,27 +44,37 @@ export const makeBoardTexture = (gridSize) => {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#cbd5e1';
+  // Walnut board, gold-dim edge, dark recessed squares (the table's palette)
+  ctx.fillStyle = '#2a1c10';
   ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = '#3b2a14';
   ctx.fillRect(border * px - 4, border * px - 4, gridSize * px + 8, gridSize * px + 8);
 
   const inset = 3;
   const radius = 8;
-  ctx.fillStyle = '#ffffff';
+  // Recessed squares: dark, with a shadowed top edge and a faint lit bottom lip
+  const cellSize = px - inset * 2;
   for (let row = 0; row < gridSize; row++) {
     for (let col = 0; col < gridSize; col++) {
       const x = (border + col) * px + inset;
       const y = (border + row) * px + inset;
+      const well = ctx.createLinearGradient(0, y, 0, y + cellSize);
+      well.addColorStop(0, '#0d0805');
+      well.addColorStop(0.35, '#1a110a');
+      well.addColorStop(1, '#22170d');
+      ctx.fillStyle = well;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x, y, px - inset * 2, px - inset * 2, radius);
-      else ctx.rect(x, y, px - inset * 2, px - inset * 2);
+      if (ctx.roundRect) ctx.roundRect(x, y, cellSize, cellSize, radius);
+      else ctx.rect(x, y, cellSize, cellSize);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(227, 183, 91, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
   }
 
-  ctx.fillStyle = '#475569';
-  ctx.font = `600 ${Math.round(px * 0.42)}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  ctx.fillStyle = '#c9a95c';
+  ctx.font = `700 ${Math.round(px * 0.42)}px Alegreya, Georgia, serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const near = (border * px) / 2;

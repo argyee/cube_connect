@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/useGame';
-import { Users, Copy, CheckCircle, Settings, HelpCircle } from 'lucide-react';
+import { Copy, CheckCircle, Link2, BookOpen } from 'lucide-react';
+import { TableScreen, SetupPanel } from './TableScreen';
 import HowToPlay, { shouldShowRulesOnFirstVisit } from './HowToPlay';
 import ArcaneToggle from '../spells/ArcaneToggle';
 import { PLAYER_COLORS, MIN_PLAYERS } from '../utils/constants';
@@ -82,242 +83,174 @@ const Lobby = () => {
   const mode = getGameMode(settings.mode);
   const canToggleTimer = isHost && !settings.timerLocked;
 
-  return (
-    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-3 sm:p-4" role="main">
-      <div className="bg-white rounded-lg shadow-2xl p-4 sm:p-8 max-w-md w-full">
-        <div className="text-center mb-4 sm:mb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">
-            Waiting for Players
-          </h1>
-          <p className="text-slate-600 text-xs sm:text-sm">
-            {mode.name}{settings.arcane ? ' + Arcane' : ''} · {settings.winCondition} in a row
-          </p>
-        </div>
+  const statusLine = isHost
+    ? (!hasEnoughPlayers
+        ? `Waiting for at least ${MIN_PLAYERS} players…`
+        : !allPlayersReady ? 'Waiting for all players to mark ready…' : null)
+    : (!hasEnoughPlayers
+        ? `Waiting for ${MIN_PLAYERS - roomPlayers.length} more player(s)…`
+        : allPlayersReady ? 'Waiting for host to start…' : 'Waiting for all players to be ready…');
 
-        <div className="mb-4 sm:mb-6">
-          <label className="block text-xs sm:text-sm font-medium text-slate-700 mb-2 text-center">
-            Room Code
-          </label>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 bg-slate-100 rounded-lg p-2 sm:p-4 text-center">
-              <div className="text-2xl sm:text-3xl font-bold font-mono tracking-widest text-slate-800">
-                {roomCode}
-              </div>
-            </div>
+  return (
+    <TableScreen>
+      <SetupPanel title="Waiting for Players" width="max-w-md sm:max-w-lg">
+        <p className="mt-3 text-center italic" style={{ color: 'var(--cc-bone-soft)' }}>
+          {mode.name}{settings.arcane ? ' + Arcane' : ''} · {settings.winCondition} in a row
+        </p>
+
+        <div className="cc-field">
+          <div className="cc-label">Room code</div>
+          <div className="flex items-stretch gap-2">
+            <div className="cc-code" aria-label={`Room code ${roomCode.split('').join(' ')}`}>{roomCode}</div>
             <button
               onClick={handleCopyCode}
-              className="p-2 sm:p-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
+              className="cc-tool"
+              style={{ minWidth: '3.5rem' }}
               title="Copy room code"
               aria-label="Copy room code to clipboard"
             >
-              {copied === 'code' ? <CheckCircle size={20} /> : <Copy size={20} />}
+              {copied === 'code' ? <CheckCircle size={20} aria-hidden="true" /> : <Copy size={20} aria-hidden="true" />}
             </button>
           </div>
-          <button
-            onClick={handleCopyLink}
-            className="mt-2 w-full text-xs sm:text-sm font-medium text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-lg py-1.5 transition-colors"
-          >
-            Copy invite link
-          </button>
+          <div className="mt-2.5 flex items-center justify-center gap-3">
+            <button onClick={handleCopyLink} className="cc-link">
+              <Link2 size={16} aria-hidden="true" /> Copy invite link
+            </button>
+          </div>
           {copied && (
-            <p className="text-center text-xs sm:text-sm text-green-600 mt-1" role="status">
+            <p className="text-center text-sm mt-1.5" style={{ color: '#bfe8c4' }} role="status">
               {copied === 'link' ? 'Invite link copied!' : 'Code copied to clipboard!'}
             </p>
           )}
         </div>
 
-        <div className="mb-4 sm:mb-6">
-          <div className="flex items-center gap-2 mb-2 sm:mb-3">
-            <Settings size={16} className="text-slate-600" />
-            <span className="font-medium text-sm sm:text-base text-slate-700">Game Mode</span>
-            {!isHost && <span className="text-xs text-slate-500 ml-auto">The host picks</span>}
+        <div className="cc-field">
+          <div className="cc-label" id="lobby-mode-label">
+            Game mode
+            {!isHost && <span className="cc-hint">the host picks</span>}
           </div>
-          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg" role="radiogroup" aria-label="Game mode">
+          <div className="cc-choices" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }} role="radiogroup" aria-labelledby="lobby-mode-label">
             {GAME_MODE_IDS.map((id) => {
               const selected = mode.id === id;
               return (
                 <button
                   key={id}
+                  type="button"
                   role="radio"
                   aria-checked={selected}
                   disabled={!isHost}
                   onClick={() => !selected && setGameMode(id)}
-                  className={`py-2 rounded-md text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 ${
-                    selected
-                      ? 'bg-white text-slate-900 shadow'
-                      : isHost
-                        ? 'text-slate-600 hover:bg-slate-200'
-                        : 'text-slate-400 cursor-default'
-                  }`}
+                  className="cc-choice disabled:cursor-default"
                 >
                   {GAME_MODES[id].name}
                 </button>
               );
             })}
           </div>
-          <p className="text-xs text-slate-500 text-center mt-1.5" aria-live="polite">{mode.tagline}</p>
+          <p className="mt-2 text-center text-[0.9375rem] italic" style={{ color: 'var(--cc-bone-soft)' }} aria-live="polite">{mode.tagline}</p>
           <ArcaneToggle enabled={Boolean(settings.arcane)} onChange={setArcane} disabled={!isHost} />
 
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mt-3">
+          <div className="cc-tiles">
             {[
-              ['Board', `${settings.gridSize}×${settings.gridSize}`],
-              ['Cubes', settings.cubesPerPlayer],
-              ['In a row', settings.winCondition]
+              ['BOARD', `${settings.gridSize}×${settings.gridSize}`],
+              ['CUBES', settings.cubesPerPlayer],
+              ['IN A ROW', settings.winCondition]
             ].map(([label, value]) => (
-              <div key={label} className="bg-slate-50 rounded-lg p-1.5 sm:p-2 text-center">
-                <div className="text-[11px] sm:text-xs text-slate-600 font-medium">{label}</div>
-                <div className="text-sm sm:text-base font-bold text-slate-800">{value}</div>
+              <div key={label} className="cc-tile">
+                <div className="cc-tile__label">{label}</div>
+                <div className="cc-tile__value">{value}</div>
               </div>
             ))}
             <button
+              type="button"
               onClick={() => setTimerEnabledOnline(!settings.timerEnabled)}
               disabled={!canToggleTimer}
+              aria-pressed={Boolean(settings.timerEnabled)}
               title={settings.timerLocked ? 'Blitz always has a turn timer' : canToggleTimer ? 'Switch the turn timer on or off' : 'Only the host can change this'}
-              className={`rounded-lg p-1.5 sm:p-2 text-center transition-colors ${
-                settings.timerEnabled ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50'
-              } ${canToggleTimer ? 'hover:bg-blue-100 cursor-pointer' : 'cursor-default'}`}
+              className={`cc-tile ${settings.timerEnabled ? 'is-on' : 'is-off'}`}
             >
-              <div className="text-[11px] sm:text-xs text-slate-600 font-medium">Turn timer</div>
-              <div className={`text-sm sm:text-base font-bold ${settings.timerEnabled ? 'text-blue-700' : 'text-slate-400'}`}>
-                {settings.timerEnabled ? `${settings.turnSeconds}s` : 'Off'}
-              </div>
+              <div className="cc-tile__label">TIMER</div>
+              <div className="cc-tile__value">{settings.timerEnabled ? `${settings.turnSeconds}s` : 'Off'}</div>
             </button>
           </div>
         </div>
 
-        <div className="mb-4 sm:mb-6">
-          <div className="flex items-center gap-2 mb-2 sm:mb-3">
-            <Users size={18} className="text-slate-600" />
-            <span className="font-medium text-sm sm:text-base text-slate-700">
-              Players ({roomPlayers.length}/{maxPlayers})
-            </span>
-
+        <div className="cc-field">
+          <div className="cc-label">
+            Players
+            <span className="cc-hint">{roomPlayers.length} of {maxPlayers}</span>
           </div>
-          <div className="space-y-1 sm:space-y-2">
+          <ul className="space-y-1.5">
             {Array.from({ length: maxPlayers }).map((_, slot) => {
               const player = roomPlayers.find(p => p.slot === slot);
               const isYou = slot === playerSlot;
-
+              const ready = Boolean(playerReadyStatus[slot]);
+              if (!player) {
+                return (
+                  <li key={slot} className="cc-seat is-empty">
+                    <span className="cc-chip__piece" style={{ '--pc': '#2a1d12', boxShadow: 'none' }} aria-hidden="true" />
+                    Waiting…
+                  </li>
+                );
+              }
               return (
-                <div
-                  key={slot}
-                  className={`flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-lg border-2 ${
-                    player
-                      ? isYou
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-slate-300 bg-white'
-                      : 'border-dashed border-slate-300 bg-slate-50'
-                  }`}
-                >
-                  <div
-                    className="w-4 h-4 sm:w-6 sm:h-6 rounded flex-shrink-0"
-                    style={{
-                      backgroundColor: player
-                        ? PLAYER_COLORS[slot]
-                        : '#e2e8f0'
-                    }}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-xs sm:text-sm text-slate-700 truncate">
-                      {player ? (
-                        <>
-                          {player.name || `Player ${slot + 1}`}
-                          {isYou && <span className="text-blue-600 ml-1">(You)</span>}
-                          {slot === 0 && <span className="text-amber-600 ml-1">(Host)</span>}
-                        </>
-                      ) : (
-                        <span className="text-slate-400">Waiting...</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-                    {isYou && player && (
-                      <button
-                        onClick={toggleReady}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            toggleReady();
-                          }
-                        }}
-                        className={`flex items-center gap-1 px-2 sm:px-3 py-1 rounded text-xs sm:text-sm font-medium transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-offset-1 ${
-                          playerReadyStatus[slot]
-                            ? 'bg-green-100 text-green-700 hover:bg-green-200 focus:ring-green-400'
-                            : 'bg-slate-200 text-slate-700 hover:bg-slate-300 focus:ring-slate-400'
-                        }`}
-                        aria-label={`Mark yourself as ${playerReadyStatus[slot] ? 'not ready' : 'ready'}`}
-                        aria-pressed={playerReadyStatus[slot] || false}
-                      >
-                        {playerReadyStatus[slot] && <CheckCircle size={16} className="text-green-600 flex-shrink-0" aria-hidden="true" />}
-                        <span>{playerReadyStatus[slot] ? 'Ready' : 'Not Ready'}</span>
-                      </button>
-                    )}
-                    {player && !isYou && (
-                      <div className={`flex items-center gap-1 px-2 sm:px-3 py-1 rounded text-xs sm:text-sm font-medium whitespace-nowrap ${
-                        playerReadyStatus[slot]
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-slate-200 text-slate-700'
-                      }`}>
-                        {playerReadyStatus[slot] && <CheckCircle size={16} className="text-green-600 flex-shrink-0" aria-hidden="true" />}
-                        <span>{playerReadyStatus[slot] ? 'Ready' : 'Not Ready'}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <li key={slot} className={`cc-seat ${isYou ? 'is-you' : ''}`}>
+                  <span className="cc-chip__piece" style={{ '--pc': PLAYER_COLORS[slot], width: 20, height: 20 }} aria-hidden="true" />
+                  <span className="cc-seat__name truncate">
+                    {player.name || `Player ${slot + 1}`}
+                    {isYou && <span className="cc-seat__role">(You)</span>}
+                    {slot === 0 && <span className="cc-seat__role">(Host)</span>}
+                  </span>
+                  {isYou ? (
+                    <button
+                      type="button"
+                      onClick={toggleReady}
+                      className={`cc-badge ${ready ? 'is-ready' : ''}`}
+                      aria-label={`Mark yourself as ${ready ? 'not ready' : 'ready'}`}
+                      aria-pressed={ready}
+                    >
+                      {ready && <CheckCircle size={14} aria-hidden="true" />}
+                      {ready ? 'Ready' : 'Not Ready'}
+                    </button>
+                  ) : (
+                    <span className={`cc-badge ${ready ? 'is-ready' : ''}`}>
+                      {ready && <CheckCircle size={14} aria-hidden="true" />}
+                      {ready ? 'Ready' : 'Not Ready'}
+                    </span>
+                  )}
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
 
-        <div className="space-y-1 sm:space-y-2">
+        <div className="mt-7 space-y-3">
           {isHost && canStart && (
             <button
               onClick={startOnlineGame}
-              className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 sm:py-3 px-4 sm:px-6 rounded-lg transition-colors text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-2"
+              className="cc-plaque cc-plaque--seal"
               aria-label={`Start game with ${roomPlayers.length} player${roomPlayers.length !== 1 ? 's' : ''}`}
             >
               Start Game ({roomPlayers.length} player{roomPlayers.length !== 1 ? 's' : ''})
             </button>
           )}
-          {isHost && !hasEnoughPlayers && (
-            <div className="w-full bg-slate-200 text-slate-500 font-semibold py-2 sm:py-3 px-4 sm:px-6 rounded-lg text-center text-xs sm:text-sm" role="status" aria-live="polite">
-              Waiting for at least {MIN_PLAYERS} players...
-            </div>
-          )}
-          {isHost && hasEnoughPlayers && !allPlayersReady && (
-            <div className="w-full bg-slate-200 text-slate-500 font-semibold py-2 sm:py-3 px-4 sm:px-6 rounded-lg text-center text-xs sm:text-sm" role="status" aria-live="polite">
-              Waiting for all players to mark ready...
-            </div>
-          )}
-          {!isHost && (
-            <div className="w-full bg-blue-100 text-blue-700 font-medium py-2 sm:py-3 px-4 sm:px-6 rounded-lg text-center text-xs sm:text-sm" role="status" aria-live="polite">
-              {!hasEnoughPlayers ? `Waiting for ${MIN_PLAYERS - roomPlayers.length} more player(s)...` : allPlayersReady ? 'Waiting for host to start...' : 'Waiting for all players to be ready...'}
-            </div>
-          )}
-
-          <button
-            onClick={handleLeaveRoom}
-            className="w-full bg-slate-600 hover:bg-slate-700 text-white font-semibold py-2 sm:py-3 px-4 sm:px-6 rounded-lg transition-colors text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
-            aria-label="Leave the room"
-          >
+          {statusLine && <div className="cc-status" role="status" aria-live="polite">{statusLine}</div>}
+          <button onClick={handleLeaveRoom} className="cc-plaque" aria-label="Leave the room">
             Leave Room
           </button>
         </div>
 
-        <div className="mt-3 sm:mt-4 p-3 sm:p-4 bg-slate-50 rounded-lg text-xs text-slate-600">
-          <p className="font-semibold mb-1">Tip:</p>
+        <div className="cc-note">
+          <p className="cc-note__title">Tip</p>
           <p>Send your friends the invite link, or the room code to type into Join Room.</p>
-          <button
-            onClick={() => setShowRules(true)}
-            className="mt-2 flex items-center gap-1 font-medium text-blue-700 hover:text-blue-900"
-          >
-            <HelpCircle size={14} aria-hidden="true" />
+          <button onClick={() => setShowRules(true)} className="cc-link mt-2">
+            <BookOpen size={15} aria-hidden="true" />
             How to play
           </button>
         </div>
-      </div>
+      </SetupPanel>
       {showRules && <HowToPlay onClose={() => setShowRules(false)} />}
-    </div>
+    </TableScreen>
   );
 };
 

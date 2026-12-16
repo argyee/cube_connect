@@ -84,18 +84,18 @@ const Board3D = ({
 
   return (
     <div
-      className="relative rounded-lg shadow-lg overflow-hidden bg-gradient-to-b from-slate-600 via-slate-700 to-slate-900"
+      className="cc-slab relative overflow-hidden"
       style={{ borderRadius: 'var(--cc-radius-board)' }}
     >
       <div className="absolute top-2 left-2 right-2 z-10 flex items-start justify-between gap-2 pointer-events-none">
-        <div className="text-[11px] leading-tight text-slate-200/80 bg-slate-900/40 rounded-md px-2 py-1">
+        <div className="text-xs leading-tight italic rounded-md px-2 py-1" style={{ color: 'var(--cc-bone-soft)', background: 'rgba(10,6,3,0.6)' }}>
           <span className="hidden sm:inline">Drag to tilt · scroll to zoom · right-drag to pan</span>
           <span className="sm:hidden">Drag to tilt · pinch to zoom</span>
         </div>
         <button
           type="button"
           onClick={() => setRecenterToken(t => t + 1)}
-          className="pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium bg-white/90 text-slate-700 hover:bg-white shadow"
+          className="cc-tool cc-tool--sm pointer-events-auto"
           title="Recenter the camera on the cubes"
         >
           <LocateFixed size={14} />
@@ -301,7 +301,7 @@ const Scene = ({
 
   return (
     <>
-      <hemisphereLight args={['#f8fafc', '#334155', 0.75]} />
+      <hemisphereLight args={['#fff1d6', '#2a1c10', 0.75]} />
       <directionalLight
         position={[-8, 18, 10]}
         intensity={1.5}
@@ -320,7 +320,7 @@ const Scene = ({
       {/* Board slab, with the grid and labels painted on top */}
       <mesh position={[0, -0.2, 0]} receiveShadow raycast={() => null}>
         <boxGeometry args={[gridSize + 2.2, 0.4, gridSize + 2.2]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.8} />
+        <meshStandardMaterial color="#3b2a14" roughness={0.75} />
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}

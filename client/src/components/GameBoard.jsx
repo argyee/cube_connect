@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ZoomIn, ZoomOut, AlertTriangle, Maximize2, Minimize2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, AlertTriangle, Maximize2, Minimize2, Snowflake } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import Cube from './Cube';
 import { getCubeKey, getMoveTargets } from '@shared/rules';
@@ -166,12 +166,12 @@ const GameBoard = ({
     setZoom(prev => Math.max(prev - 0.25, 0.5));
   };
 
-  const toolbarButton = 'flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors';
+  const toolbarButton = 'cc-tool cc-tool--ghost cc-tool--sm';
 
   return (
     <div
       ref={cardRef}
-      className={`bg-white rounded-lg shadow-lg ${isCompact ? 'p-2' : 'p-2 sm:p-4 overflow-x-auto'}`}
+      className={`cc-slab ${isCompact ? 'p-2' : 'p-2 sm:p-4 overflow-x-auto'}`}
       style={{
         borderRadius: boardRadius,
         // Keep squares square-ish when they get small
@@ -181,7 +181,7 @@ const GameBoard = ({
     >
       {/* Toolbar: above the board so it never covers squares */}
       <div className="flex items-center justify-between gap-2 mb-1 min-h-[2rem]">
-        <div className="text-xs text-slate-500 pl-1">
+        <div className="text-sm italic pl-1" style={{ color: 'var(--cc-bone-soft)' }}>
           {cropped && `Showing ${colLabel(view.left)}${view.top + 1}–${colLabel(view.right)}${view.bottom + 1}`}
         </div>
         {isCompact ? (
@@ -200,7 +200,7 @@ const GameBoard = ({
             <button onClick={handleZoomOut} disabled={zoom <= 0.5} className={toolbarButton} title="Zoom out" aria-label="Zoom out">
               <ZoomOut size={16} />
             </button>
-            <div className="text-xs font-medium text-slate-600 min-w-[2.5rem] text-center">
+            <div className="text-xs font-bold min-w-[2.5rem] text-center tabular-nums" style={{ color: 'var(--cc-bone-soft)' }}>
               {Math.round(zoom * 100)}%
             </div>
             <button onClick={handleZoomIn} disabled={zoom >= 2} className={toolbarButton} title="Zoom in" aria-label="Zoom in">
@@ -221,7 +221,7 @@ const GameBoard = ({
             {cols.map((col) => (
               <div
                 key={col}
-                className={`flex-shrink-0 flex items-center justify-center font-semibold text-slate-600 ${labelText}`}
+                className={`cc-axis flex-shrink-0 flex items-center justify-center ${labelText}`}
                 style={{ width: cellSize, height: isCompact ? '1rem' : cellSize }}
               >
                 {colLabel(col)}
@@ -240,7 +240,7 @@ const GameBoard = ({
             {rows.map((row) => (
               <div
                 key={row}
-                className={`flex-shrink-0 flex items-center justify-center font-semibold text-slate-600 ${labelText}`}
+                className={`cc-axis flex-shrink-0 flex items-center justify-center ${labelText}`}
                 style={{ width: labelWidth, height: cellSize }}
               >
                 {row + 1}
@@ -261,7 +261,7 @@ const GameBoard = ({
             reducedMotion={reducedMotion}
           />
           <div
-            className="grid bg-slate-200 border-4 border-slate-300 rounded-lg flex-shrink-0"
+            className="cc-grid grid flex-shrink-0"
             style={{
               gap: `${CELL_GAP}px`,
               gridTemplateColumns: `repeat(${cols.length}, ${cellSize})`,
@@ -388,11 +388,12 @@ const BoardCell = ({
       onMouseLeave={() => onCubeLeave && onCubeLeave()}
       className={`
         relative ${isBeingDragged ? '' : 'transition-colors'}
-        ${isSelected ? 'ring-2 ring-yellow-400 z-10' : ''}
+        ${showCube && !fx ? 'cc-cell is-piece' : 'cc-cell'}
+        ${isSelected ? 'is-selected' : ''}
         ${isWinningCube ? 'z-20' : ''}
         ${dimmed && showCube ? 'cc-dim' : ''}
-        ${showCube && !fx ? 'shadow-sm hover:brightness-110' : 'bg-white hover:bg-slate-50'}
-        ${isOver && !hasCube ? (isMoveTarget ? 'bg-blue-200 cursor-copy' : 'bg-red-50 cursor-not-allowed') : 'cursor-pointer'}
+        ${isMoveTarget && !isOver ? 'is-target' : ''}
+        ${isOver && !hasCube ? (isMoveTarget ? 'is-over-ok' : 'is-over-no') : 'cursor-pointer'}
       `}
       style={{
         width: cellSize,
@@ -401,7 +402,6 @@ const BoardCell = ({
         backgroundColor: showCube && player && !fx ? player.color : undefined,
         zIndex: fx ? 30 : undefined,
         // Squares the picked-up cube can move to
-        boxShadow: isMoveTarget && !isOver ? 'inset 0 0 0 2px rgba(59, 130, 246, 0.45)' : undefined,
         opacity: isDisconnected ? 0.85 : 1,
         borderRadius: 'var(--cc-radius-cell)'
       }}
@@ -429,7 +429,7 @@ const BoardCell = ({
       {/* Arcane statuses: frost and ward */}
       {showCube && status?.frozen && (
         <div className="cc-frozen" title={`Frozen for ${status.frozen} more turn${status.frozen === 1 ? '' : 's'}`}>
-          <span className="cc-frozen-glyph">❄</span>
+          <span className="cc-frozen-glyph"><Snowflake size="60%" strokeWidth={2.5} aria-hidden="true" /></span>
         </div>
       )}
       {showCube && status?.warded && <div className="cc-warded" title="Warded: immune to spells" />}
@@ -438,7 +438,7 @@ const BoardCell = ({
       {targeting && showCube && (
         isSpellTarget
           ? <div className="cc-spell-target" style={{ '--cc-fx-color': spellColor || '#a855f7' }} />
-          : <div className="absolute inset-0 bg-white/50 pointer-events-none" style={{ borderRadius: 'var(--cc-radius-cell)' }} />
+          : <div className="absolute inset-0 bg-black/55 pointer-events-none" style={{ borderRadius: 'var(--cc-radius-cell)' }} />
       )}
 
       {/* Dust puff where a placed cube lands */}

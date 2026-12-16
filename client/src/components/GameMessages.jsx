@@ -12,9 +12,9 @@ const GameMessages = ({
 }) => {
   if (winner) {
     return (
-      <div className="mt-3 text-center">
-        <div className="text-xl sm:text-2xl font-bold" style={{ color: winner.color }}>
-          {winner.name} Wins! 🎉
+      <div className="text-center" role="status">
+        <div className="cc-victory" style={{ color: winner.color, filter: 'brightness(1.25)' }}>
+          <span style={{ fontFamily: 'Alegreya, Georgia, serif', fontWeight: 900, letterSpacing: 0 }}>{winner.name}</span> Wins!
         </div>
         {isOnlineMode && <RematchPanel />}
       </div>
@@ -23,7 +23,7 @@ const GameMessages = ({
 
   if (invalidMoveMessage) {
     return (
-      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-red-600 bg-red-50 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
+      <div className="cc-msg cc-msg--error" role="alert">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>{invalidMoveMessage}</span>
       </div>
@@ -32,7 +32,7 @@ const GameMessages = ({
 
   if (isOnlineMode && !isYourTurn) {
     return (
-      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-slate-600 bg-slate-100 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
+      <div className="cc-msg">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>Waiting for other player... Tap a square to ping it.</span>
       </div>
@@ -41,7 +41,7 @@ const GameMessages = ({
 
   if (isMovementPhase && !selectedCube) {
     return (
-      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-blue-600 bg-blue-50 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
+      <div className="cc-msg">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>Select one of your cubes to move</span>
       </div>
@@ -50,7 +50,7 @@ const GameMessages = ({
 
   if (selectedCube) {
     return (
-      <div className="mt-2 sm:mt-3 flex items-center gap-2 text-green-600 bg-green-50 px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm">
+      <div className="cc-msg">
         <AlertCircle size={16} className="flex-shrink-0" />
         <span>Click an empty square to move your cube</span>
       </div>

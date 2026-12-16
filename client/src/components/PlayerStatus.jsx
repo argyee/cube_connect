@@ -1,5 +1,4 @@
 import React from 'react';
-import { Circle } from 'lucide-react';
 import { ManaOrbs } from '../spells/SpellHand';
 
 const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, playerActivity = {}, mana = null }) => {
@@ -10,7 +9,7 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
     return (Date.now() - lastActive) < 5000;
   };
   return (
-    <div className="flex gap-1.5 sm:gap-3 flex-wrap justify-center">
+    <div className="flex gap-1.5 sm:gap-2 flex-wrap justify-center">
       {players.map((player, idx) => {
         const isCurrentPlayer = idx === currentPlayer;
         const isYou = isOnlineMode && idx === playerSlot;
@@ -19,35 +18,18 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
         return (
           <div
             key={player.id}
-            className={`
-              flex items-center gap-1.5 sm:gap-2 px-2 py-1 sm:px-3 sm:py-2 rounded-lg transition-all relative
-              ${isCurrentPlayer
-                ? 'ring-2 ring-offset-1 sm:ring-offset-2 sm:scale-105 shadow-md sm:shadow-lg'
-                : 'opacity-60'
-              }
-            `}
-            style={{
-              backgroundColor: isCurrentPlayer ? player.color : '#e2e8f0',
-              ringColor: player.color
-            }}
+            className={`cc-chip ${isCurrentPlayer ? 'is-turn' : ''} ${player.out ? 'is-out' : ''}`}
+            style={{ '--pc': player.color }}
+            aria-current={isCurrentPlayer ? 'true' : undefined}
           >
-            <div
-              className="w-3 h-3 sm:w-4 sm:h-4 rounded flex-shrink-0"
-              style={{ backgroundColor: player.color }}
-            />
-            <div className="text-xs sm:text-sm leading-tight">
-              <div className={`flex items-center gap-1 ${isCurrentPlayer ? 'text-white font-semibold' : 'text-slate-700'}`}>
-                {player.name}
-                {isYou && <span className="ml-1">(You)</span>}
-                {isOnlineMode && isActive && (
-                  <Circle
-                    size={8}
-                    className="fill-green-500 text-green-500 animate-pulse"
-                    title="Active"
-                  />
-                )}
+            <span className="cc-chip__piece" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="cc-chip__name flex items-center gap-1.5">
+                <span className="truncate">{player.name}</span>
+                {isYou && <span className="font-normal" style={{ color: 'var(--cc-bone-soft)' }}>(You)</span>}
+                {isActive && <span className="cc-live" title="Active" aria-label="Active" />}
               </div>
-              <div className={isCurrentPlayer ? 'text-white text-[10px] sm:text-xs' : 'text-slate-500 text-[10px] sm:text-xs'}>
+              <div className="cc-chip__sub">
                 {player.out ? 'Left the game' : player.cubesLeft > 0 ? `${player.cubesLeft} cubes` : 'Moving'}
               </div>
               {mana && !player.out && (
