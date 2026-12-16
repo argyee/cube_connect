@@ -12,7 +12,7 @@ const SoundToggle = () => {
       aria-pressed={muted}
       title={muted ? 'Sound off: tap to turn it on' : 'Sound on: tap to mute'}
       aria-label={muted ? 'Turn sound on' : 'Mute sound'}
-      className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+      className="cc-tool cc-tool--ghost"
     >
       {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
     </button>

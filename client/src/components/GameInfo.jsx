@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Target } from 'lucide-react';
+import { Clock, Target, Bug } from 'lucide-react';
 import { getGameMode } from '@shared/rules';
 
 const GameInfo = ({ winCondition, gameMode, gridSize, gameStartTime, players, currentPlayer, debugMode }) => {
@@ -32,57 +32,46 @@ const GameInfo = ({ winCondition, gameMode, gridSize, gameStartTime, players, cu
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-lg p-4 space-y-4">
-      <h3 className="font-bold text-slate-800 text-lg">Game Info</h3>
+    <section className="cc-slab p-4" aria-label="Game info">
+      <h3 className="cc-slab__title mb-1">Game Info</h3>
 
-      {/* Win Condition */}
-      <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-emerald-50 to-teal-50 rounded-lg border border-emerald-200">
-        <Target size={20} className="text-emerald-600 flex-shrink-0" />
+      <div className="cc-stat">
+        <Target size={20} className="cc-stat__icon" aria-hidden="true" />
         <div className="flex-1">
-          <p className="text-xs text-slate-600 font-medium">Win Condition</p>
-          <p className="text-lg font-bold text-slate-800">{winCondition} in a row</p>
+          <p className="cc-stat__label">WIN CONDITION</p>
+          <p className="cc-stat__value">{winCondition} in a row</p>
           {gameMode && gameMode !== 'classic' && (
-            <p className="text-xs text-slate-600">
+            <p className="cc-stat__note">
               {getGameMode(gameMode).name} mode · {gridSize}×{gridSize} board
             </p>
           )}
         </div>
       </div>
 
-      {/* Elapsed Time */}
-      <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-lg border border-blue-200">
-        <Clock size={20} className="text-blue-600 flex-shrink-0" />
+      <div className="cc-stat">
+        <Clock size={20} className="cc-stat__icon" aria-hidden="true" />
         <div className="flex-1">
-          <p className="text-xs text-slate-600 font-medium">Time Elapsed</p>
-          <p className="text-lg font-bold text-slate-800 font-mono">{formatTime(elapsedTime)}</p>
+          <p className="cc-stat__label">TIME ELAPSED</p>
+          <p className="cc-stat__value">{formatTime(elapsedTime)}</p>
         </div>
       </div>
 
-      {/* Current Player */}
       {currentPlayer !== undefined && players[currentPlayer] && (
-        <div className="flex items-center gap-3 p-3 rounded-lg border-2" 
-          style={{ 
-            borderColor: players[currentPlayer].color,
-            backgroundColor: players[currentPlayer].color + '15'
-          }}>
-          <div 
-            className="w-4 h-4 rounded flex-shrink-0"
-            style={{ backgroundColor: players[currentPlayer].color }}
-          />
+        <div className="cc-stat">
+          <span className="cc-chip__piece" style={{ '--pc': players[currentPlayer].color, width: 20, height: 20 }} aria-hidden="true" />
           <div className="flex-1">
-            <p className="text-xs text-slate-600 font-medium">Current Player</p>
-            <p className="text-lg font-bold text-slate-800">{players[currentPlayer].name}</p>
+            <p className="cc-stat__label">CURRENT PLAYER</p>
+            <p className="cc-stat__value" style={{ color: players[currentPlayer].color, filter: 'brightness(1.25)' }}>{players[currentPlayer].name}</p>
           </div>
         </div>
       )}
 
-      {/* Debug Mode Badge */}
       {debugMode && (
-        <div className="flex items-center justify-center p-2 bg-amber-100 border border-amber-400 rounded text-xs font-bold text-amber-800">
-          🐛 Debug Mode Active
+        <div className="mt-2 flex justify-center">
+          <span className="cc-tag"><Bug size={14} aria-hidden="true" /> Debug mode</span>
         </div>
       )}
-    </div>
+    </section>
   );
 };
 

@@ -617,7 +617,7 @@ const Game = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-1.5 sm:p-4">
+    <div className="cc-table cc-table--play p-1.5 sm:p-4">
       <DragOverlay dropAnimation={null}>
         {active?.data?.current?.type === 'cube' && getDraggedCubeColor() && (
           <div
@@ -626,27 +626,28 @@ const Game = () => {
               width: cellPx,
               height: cellPx,
               backgroundColor: getDraggedCubeColor(),
-              boxShadow: '0 10px 30px -5px rgba(0, 0, 0, 0.4)',
+              boxShadow: 'inset 0 2px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 0 rgba(0, 0, 0, 0.32), 0 14px 30px -6px rgba(0, 0, 0, 0.8)',
+              borderRadius: 'var(--cc-radius-cube)',
               transform: 'scale(1.1)'
             }}
           />
         )}
       </DragOverlay>
       <div className="max-w-[1800px] mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-2 sm:p-4 mb-2 sm:mb-4">
+        <header className="cc-slab px-2.5 py-2 sm:px-4 sm:py-3 mb-2 sm:mb-4">
           {/* Phones: title and buttons share the top row, players get a slim row below */}
           <div className="flex items-center justify-between flex-wrap gap-2 sm:gap-4">
-            <div className="flex items-center gap-1 sm:gap-2 cursor-pointer hover:opacity-80 transition-opacity min-w-0" onClick={handleReturnHome} title="Return to menu">
-              <img src="/favicon.png" alt="Cube Connect" className="w-9 h-9 sm:w-16 sm:h-16 -mr-1 sm:-mr-3 flex-shrink-0" />
-              <h1 className="text-base sm:text-2xl font-bold text-slate-800 truncate">
+            <button type="button" className="flex items-center gap-2 sm:gap-3 min-w-0 rounded-md hover:brightness-110 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ outlineColor: 'var(--cc-gold-bright)' }} onClick={handleReturnHome} title="Return to menu">
+              <img src="/logo-cube.png" alt="" aria-hidden="true" className="w-9 h-9 sm:w-12 sm:h-12 flex-shrink-0" style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.7))' }} />
+              <h1 className="cc-wordmark text-base sm:text-2xl truncate">
                 Cube Connect
                 {isOnlineMode && (
-                  <span className="hidden sm:inline ml-2 text-sm sm:text-base font-normal text-slate-600">
-                    (Multiplayer)
+                  <span className="hidden sm:inline ml-2 text-xs font-bold tracking-widest" style={{ color: 'var(--cc-bone-soft)' }}>
+                    ONLINE
                   </span>
                 )}
               </h1>
-            </div>
+            </button>
 
             <div className="order-last sm:order-none w-full sm:w-auto flex items-center gap-2 sm:gap-4 flex-wrap justify-center">
               <PlayerStatus
@@ -699,7 +700,7 @@ const Game = () => {
             isOnlineMode={isOnlineMode}
             isYourTurn={isYourTurn}
           />
-        </div>
+        </header>
 
         {arcane && spellViewer !== null && spellViewer !== undefined && arcane.hands[spellViewer] && (
           <SpellHand
@@ -726,7 +727,7 @@ const Game = () => {
             >
               <Suspense
                 fallback={
-                  <div className="bg-slate-700 rounded-lg shadow-lg flex items-center justify-center text-slate-200 text-sm" style={{ height: 'clamp(340px, min(72svh, 130vw), 860px)' }}>
+                  <div className="cc-slab flex items-center justify-center text-sm" style={{ height: 'clamp(340px, min(72svh, 130vw), 860px)' }}>
                     Loading the 3D board…
                   </div>
                 }
@@ -791,8 +792,7 @@ const Game = () => {
               currentPlayer={currentPlayer}
               debugMode={debugMode}
             />
-            <div className="bg-white rounded-lg shadow-lg p-3 sm:p-4 flex-1 overflow-auto min-h-[300px]">
-              <h3 className="font-bold text-slate-800 mb-3">Move History</h3>
+            <div className="flex-1 min-h-[300px] flex">
               <MoveHistory moves={moves} players={players} />
             </div>
           </div>
@@ -801,22 +801,22 @@ const Game = () => {
       
       {/* Reset confirmation dialog overlay */}
       {showResetDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-2xl p-6 max-w-md w-full">
-            <h2 className="text-xl font-bold text-slate-800 mb-4">Reset the board?</h2>
-            <p className="text-slate-600 mb-6">
+        <div className="cc-backdrop" role="dialog" aria-modal="true">
+          <div className="cc-panel cc-dialog">
+            <h2 className="cc-panel__title mb-3">Reset the board?</h2>
+            <p className="mb-6 text-center">
               This will start a new game with the same players.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={handleResetCancel}
-                className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="cc-plaque flex-1"
               >
                 Cancel
               </button>
               <button
                 onClick={handleResetConfirm}
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="cc-plaque cc-plaque--seal flex-1"
               >
                 Reset
               </button>
@@ -827,22 +827,22 @@ const Game = () => {
       
       {/* Return to menu confirmation dialog overlay */}
       {showReturnHomeDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-2xl p-6 max-w-md w-full">
-            <h2 className="text-xl font-bold text-slate-800 mb-4">Return to menu?</h2>
-            <p className="text-slate-600 mb-6">
+        <div className="cc-backdrop" role="dialog" aria-modal="true">
+          <div className="cc-panel cc-dialog">
+            <h2 className="cc-panel__title mb-3">Return to menu?</h2>
+            <p className="mb-6 text-center">
               This will end the current game.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={handleReturnHomeCancel}
-                className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="cc-plaque flex-1"
               >
                 Cancel
               </button>
               <button
                 onClick={handleReturnHomeConfirm}
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="cc-plaque cc-plaque--seal flex-1"
               >
                 Leave
               </button>
@@ -853,22 +853,22 @@ const Game = () => {
 
       {/* Leave game confirmation dialog overlay */}
       {showLeaveGameDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-2xl p-6 max-w-md w-full">
-            <h2 className="text-xl font-bold text-slate-800 mb-4">Leave the game?</h2>
-            <p className="text-slate-600 mb-6">
+        <div className="cc-backdrop" role="dialog" aria-modal="true">
+          <div className="cc-panel cc-dialog">
+            <h2 className="cc-panel__title mb-3">Leave the game?</h2>
+            <p className="mb-6 text-center">
               Other players will see you as disconnected. You can rejoin within 2 minutes.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={handleLeaveGameCancel}
-                className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="cc-plaque flex-1"
               >
                 Cancel
               </button>
               <button
                 onClick={handleLeaveGameConfirm}
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                className="cc-plaque cc-plaque--seal flex-1"
               >
                 Leave
               </button>

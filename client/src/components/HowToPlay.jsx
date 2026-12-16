@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const SEEN_KEY = 'cubeConnectSeenRules';
 
@@ -31,7 +31,7 @@ const MiniBoard = ({ cubes, marks = {}, label }) => (
   <div
     role="img"
     aria-label={label}
-    className="grid grid-cols-5 gap-1 p-2 bg-slate-100 rounded-lg w-max mx-auto"
+    className="cc-grid grid grid-cols-5 gap-1 p-1.5 rounded-lg w-max mx-auto"
   >
     {Array.from({ length: 25 }, (_, i) => {
       const key = `${Math.floor(i / 5)},${i % 5}`;
@@ -41,14 +41,14 @@ const MiniBoard = ({ cubes, marks = {}, label }) => (
         <div
           key={key}
           className={`w-9 h-9 rounded-md flex items-center justify-center text-sm font-bold ${
-            color ? '' : 'bg-white'
-          } ${mark === 'win' ? 'ring-4 ring-green-400' : ''} ${
-            mark === 'from' ? 'border-2 border-dashed border-blue-400' : ''
-          } ${mark === 'to' ? 'ring-2 ring-offset-1 ring-blue-300' : ''}`}
+            color ? 'cc-cell is-piece' : 'cc-cell'
+          } ${mark === 'win' ? 'outline outline-[3px] outline-offset-0 outline-[#f6d98c]' : ''} ${
+            mark === 'from' ? 'border-2 border-dashed border-[#c9b993]' : ''
+          } ${mark === 'to' ? 'outline outline-2 outline-offset-1 outline-[#f6d98c]' : ''}`}
           style={color ? { backgroundColor: color } : undefined}
         >
-          {mark === 'ok' && <span className="text-green-600">✓</span>}
-          {mark === 'no' && <span className={color ? 'text-white' : 'text-red-600'}>✗</span>}
+          {mark === 'ok' && <Check size={18} strokeWidth={3} style={{ color: '#8fe39d' }} aria-hidden="true" />}
+          {mark === 'no' && <X size={18} strokeWidth={3} style={{ color: color ? '#fff' : 'var(--cc-ember)' }} aria-hidden="true" />}
         </div>
       );
     })}
@@ -123,50 +123,46 @@ const HowToPlay = ({ onClose }) => {
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={close}>
+    <div className="cc-backdrop" onClick={close}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="how-to-play-title"
         tabIndex={-1}
-        className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 outline-none"
+        className="cc-panel cc-dialog outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between mb-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            How to play · {step + 1} of {STEPS.length}
-          </p>
-          <button onClick={close} className="text-slate-400 hover:text-slate-700" aria-label="Close how to play">
-            <X size={20} />
-          </button>
-        </div>
-        <h2 id="how-to-play-title" className="text-xl font-bold text-slate-800 mb-4">{title}</h2>
+        <button onClick={close} className="cc-tool cc-tool--ghost cc-tool--sm absolute top-3 right-3" aria-label="Close how to play">
+          <X size={18} aria-hidden="true" />
+        </button>
+        <h2 id="how-to-play-title" className="cc-panel__title" style={{ fontSize: '1.5rem' }}>{title}</h2>
+        <div className="cc-rule mb-5" aria-hidden="true"><span className="cc-rule__gem" /></div>
 
         <MiniBoard {...board} />
-        <p className="text-sm text-slate-700 mt-4 min-h-[4.5rem]">{text}</p>
+        <p className="mt-4 min-h-[4.5rem]" style={{ color: 'var(--cc-bone)' }}>{text}</p>
 
         <div className="flex items-center justify-between mt-4">
           <button
             onClick={() => setStep(step - 1)}
             disabled={step === 0}
-            className="flex items-center gap-1 px-3 py-2 rounded-lg text-sm text-slate-700 hover:bg-slate-100 disabled:invisible"
+            className="cc-tool cc-tool--ghost disabled:invisible"
           >
             <ChevronLeft size={16} aria-hidden="true" /> Back
           </button>
-          <div className="flex gap-1.5" aria-hidden="true">
+          <div className="flex items-center gap-1.5" role="status" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
             {STEPS.map((s, i) => (
-              <span key={s.title} className={`w-2 h-2 rounded-full ${i === step ? 'bg-blue-600' : 'bg-slate-300'}`} />
+              <span key={s.title} className="w-2 h-2 rotate-45" style={{ background: i === step ? 'var(--cc-gold)' : '#4a3819' }} aria-hidden="true" />
             ))}
           </div>
           {isLast ? (
-            <button onClick={close} className="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white">
+            <button onClick={close} className="cc-tool is-on">
               Got it
             </button>
           ) : (
             <button
               onClick={() => setStep(step + 1)}
-              className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white"
+              className="cc-tool is-on"
             >
               Next <ChevronRight size={16} aria-hidden="true" />
             </button>

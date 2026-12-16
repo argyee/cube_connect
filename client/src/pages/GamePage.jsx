@@ -34,8 +34,8 @@ const GamePage = () => {
   // If user hasn't started a game, show loading
   if (!gameStarted) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-900">
-        <p className="text-white text-xl">Loading...</p>
+      <div className="cc-table flex items-center justify-center">
+        <p className="italic text-xl" style={{ color: 'var(--cc-bone-soft)' }}>Loading…</p>
       </div>
     );
   }

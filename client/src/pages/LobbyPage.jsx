@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useGame } from '../context/useGame';
 import Lobby from '../components/Lobby';
+import { TableScreen, SetupPanel } from '../components/TableScreen';
 import { loadRoomSession, clearRoomSession } from '../utils/sessionStorage';
 import logger from '../utils/logger';
 
@@ -156,97 +157,82 @@ const LobbyPage = () => {
 
   if (isInvite && !isInRoom) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-4" role="main">
-        <div className="bg-white rounded-lg shadow-2xl p-6 sm:p-8 max-w-md w-full">
-          <h1 className="text-2xl font-bold text-slate-800 mb-1">You’re invited to play</h1>
-          <p className="text-sm text-slate-600 mb-5">
-            Join room <span className="font-mono font-semibold tracking-wider">{code.toUpperCase()}</span> in Cube Connect.
+      <TableScreen>
+        <SetupPanel title="You’re invited to play">
+          <p className="mt-4 text-center" style={{ color: 'var(--cc-bone-soft)' }}>
+            Join room <span className="font-bold tracking-widest" style={{ color: 'var(--cc-gold)' }}>{code.toUpperCase()}</span> in Cube Connect.
           </p>
-          <label htmlFor="invite-nickname-input" className="block text-sm font-medium text-slate-700 mb-2">
-            Your Nickname (Optional)
-          </label>
-          <input
-            id="invite-nickname-input"
-            type="text"
-            value={inviteName}
-            onChange={(e) => setInviteName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !isJoining) handleInviteJoin(); }}
-            placeholder="Enter your nickname"
-            maxLength={20}
-            className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
-          />
-          {inviteError && (
-            <p className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm" role="alert">{inviteError}</p>
-          )}
-          <button
-            onClick={handleInviteJoin}
-            disabled={isJoining}
-            className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
-          >
-            {isJoining ? 'Joining...' : 'Join Room'}
-          </button>
-          <button
-            onClick={() => navigate('/')}
-            className="w-full mt-2 text-sm text-slate-600 hover:text-slate-900 py-2"
-          >
-            Go to Home
-          </button>
-        </div>
-      </div>
+          <div className="cc-field">
+            <label htmlFor="invite-nickname-input" className="cc-label">
+              Your nickname <span className="cc-hint">optional</span>
+            </label>
+            <input
+              id="invite-nickname-input"
+              type="text"
+              value={inviteName}
+              onChange={(e) => setInviteName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !isJoining) handleInviteJoin(); }}
+              placeholder="Enter your nickname"
+              maxLength={20}
+              autoComplete="nickname"
+              className="cc-input"
+            />
+          </div>
+          {inviteError && <div className="cc-error" role="alert">{inviteError}</div>}
+          <div className="mt-7">
+            <button onClick={handleInviteJoin} disabled={isJoining} aria-busy={isJoining} className="cc-plaque cc-plaque--seal">
+              {isJoining ? 'Joining…' : 'Join Room'}
+            </button>
+          </div>
+          <div className="mt-3 flex justify-center">
+            <button onClick={() => navigate('/')} className="cc-back" style={{ margin: 0 }}>
+              Go to Home
+            </button>
+          </div>
+        </SetupPanel>
+      </TableScreen>
     );
   }
 
+  const waitScreen = (title, body) => (
+    <TableScreen>
+      <SetupPanel title={title}>
+        <div className="mt-5 text-center" style={{ color: 'var(--cc-bone-soft)' }} aria-live="polite">{body}</div>
+      </SetupPanel>
+    </TableScreen>
+  );
+  const spinner = (
+    <span
+      className="inline-block h-8 w-8 animate-spin rounded-full border-[3px] border-solid motion-reduce:animate-none"
+      style={{ borderColor: 'var(--cc-gold) transparent var(--cc-gold-dim) var(--cc-gold-dim)' }}
+      aria-hidden="true"
+    />
+  );
+
   // Loading state while rejoining
   if (isRejoining) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-900">
-        <div className="text-center max-w-md px-6">
-          <div className="mb-4">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-blue-500 border-r-transparent"></div>
-          </div>
-          <p className="text-white text-xl mb-2">Rejoining room...</p>
-          {rejoinError && (
-            <div className="mt-4 p-4 bg-red-500/20 border border-red-500 rounded-lg">
-              <p className="text-red-400 text-sm">{rejoinError}</p>
-            </div>
-          )}
-          {connectionError && !rejoinError && (
-            <p className="text-yellow-500 text-sm mt-2">{connectionError}</p>
-          )}
-        </div>
-      </div>
-    );
+    return waitScreen('Rejoining room…', (
+      <>
+        {spinner}
+        {rejoinError && <div className="cc-error" role="alert">{rejoinError}</div>}
+        {connectionError && !rejoinError && <p className="cc-warn mt-3 text-sm">{connectionError}</p>}
+      </>
+    ));
   }
 
   // If not in room yet, show loading (this happens when rejoin completes but state hasn't updated yet)
   if (!isInRoom) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-900">
-        <div className="text-center max-w-md px-6">
-          {rejoinError ? (
-            <div className="space-y-4">
-              <div className="p-6 bg-red-500/20 border border-red-500 rounded-lg">
-                <p className="text-red-400 text-lg font-semibold mb-2">Room Not Found</p>
-                <p className="text-red-300 text-sm">{rejoinError}</p>
-              </div>
-              <button
-                onClick={() => navigate('/')}
-                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors"
-              >
-                Go to Home
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="mb-4">
-                <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-blue-500 border-r-transparent"></div>
-              </div>
-              <p className="text-white text-xl">Loading lobby...</p>
-            </>
-          )}
-        </div>
-      </div>
-    );
+    if (rejoinError) {
+      return waitScreen('Room Not Found', (
+        <>
+          <div className="cc-error" role="alert">{rejoinError}</div>
+          <div className="mt-6">
+            <button onClick={() => navigate('/')} className="cc-plaque cc-plaque--seal">Go to Home</button>
+          </div>
+        </>
+      ));
+    }
+    return waitScreen('Loading lobby…', spinner);
   }
 
   return <Lobby />;

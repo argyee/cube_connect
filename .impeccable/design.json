@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-15T23:34:45+00:00",
+  "generatedAt": "2026-12-16T14:56:01+00:00",
   "title": "Design System: Cube Connect",
   "extensions": {
     "colorMeta": {
@@ -161,6 +161,36 @@
           "#fbecd8"
         ]
       },
+      "tool-brown": {
+        "role": "neutral",
+        "displayName": "Tool Brown",
+        "canonical": "oklch(36.7% 0.054 76.7)",
+        "tonalRamp": [
+          "#100a03",
+          "#2c2213",
+          "#4c3d27",
+          "#6e5a3e",
+          "#8e7a5c",
+          "#ad9c83",
+          "#d0c2af",
+          "#f7eddf"
+        ]
+      },
+      "well-brown": {
+        "role": "neutral",
+        "displayName": "Well Brown",
+        "canonical": "oklch(30.1% 0.041 75.6)",
+        "tonalRamp": [
+          "#0f0a04",
+          "#2b2317",
+          "#493e2e",
+          "#6a5b46",
+          "#8b7b64",
+          "#aa9c8a",
+          "#cdc2b4",
+          "#f5ede3"
+        ]
+      },
       "bone": {
         "role": "neutral",
         "displayName": "Bone",
@@ -237,6 +267,126 @@
           "#c5935b",
           "#e6bb8e",
           "#ffe8c6"
+        ]
+      },
+      "ready-green": {
+        "role": "signal",
+        "displayName": "Ready Green",
+        "canonical": "oklch(77.6% 0.145 147.8)",
+        "tonalRamp": [
+          "#001100",
+          "#002e08",
+          "#004e1a",
+          "#10712d",
+          "#3b924d",
+          "#6eb177",
+          "#a0d3a6",
+          "#d5fad9"
+        ]
+      },
+      "board-ground": {
+        "role": "board",
+        "displayName": "Board Ground",
+        "canonical": "oklch(12.7% 0.011 54.8)",
+        "tonalRamp": [
+          "#0d0b09",
+          "#262321",
+          "#433f3c",
+          "#625c58",
+          "#827c78",
+          "#a39d9a",
+          "#c7c3c0",
+          "#f1eeec"
+        ]
+      },
+      "board-frame": {
+        "role": "board",
+        "displayName": "Board Frame",
+        "canonical": "oklch(29.9% 0.043 72.0)",
+        "tonalRamp": [
+          "#100a04",
+          "#2c2217",
+          "#4a3d2d",
+          "#6c5a45",
+          "#8c7a64",
+          "#ab9c89",
+          "#cec2b3",
+          "#f6ede2"
+        ]
+      },
+      "board-square": {
+        "role": "board",
+        "displayName": "Board Square",
+        "canonical": "oklch(19.6% 0.020 59.1)",
+        "tonalRamp": [
+          "#0e0a08",
+          "#28231f",
+          "#463e38",
+          "#665b54",
+          "#867b73",
+          "#a69c95",
+          "#cac2bd",
+          "#f3ede9"
+        ]
+      },
+      "axis-gold": {
+        "role": "board",
+        "displayName": "Axis Gold",
+        "canonical": "oklch(74.7% 0.103 87.3)",
+        "tonalRamp": [
+          "#120900",
+          "#302100",
+          "#513c00",
+          "#74590a",
+          "#957934",
+          "#b39c66",
+          "#d4c299",
+          "#faedd0"
+        ]
+      },
+      "arcane-violet": {
+        "role": "arcane",
+        "displayName": "Arcane Violet",
+        "canonical": "oklch(54.1% 0.247 293.0)",
+        "tonalRamp": [
+          "#10002f",
+          "#2b0260",
+          "#491795",
+          "#692ccd",
+          "#8854f4",
+          "#a583ff",
+          "#c8b2ff",
+          "#f0e3ff"
+        ]
+      },
+      "arcane-ink": {
+        "role": "arcane",
+        "displayName": "Arcane Ink",
+        "canonical": "oklch(81.1% 0.109 297.6)",
+        "tonalRamp": [
+          "#0e061b",
+          "#281c3e",
+          "#453565",
+          "#64508e",
+          "#8470b1",
+          "#a494cb",
+          "#c8bce8",
+          "#f1e9ff"
+        ]
+      },
+      "arcane-cost": {
+        "role": "arcane",
+        "displayName": "Arcane Cost",
+        "canonical": "oklch(23.9% 0.067 299.2)",
+        "tonalRamp": [
+          "#0d0815",
+          "#272034",
+          "#433a57",
+          "#62567c",
+          "#82759d",
+          "#a298ba",
+          "#c7bfda",
+          "#f1ebff"
         ]
       },
       "player-blue": {
@@ -337,31 +487,55 @@
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Setup panel titles."
+        "purpose": "Setup, lobby and dialog panel titles."
+      },
+      "victory": {
+        "displayName": "Victory",
+        "purpose": "The winner line, in the winner's colour."
       },
       "title": {
         "displayName": "Title",
         "purpose": "Plaque labels and choice tiles."
       },
-      "code": {
-        "displayName": "Code",
-        "purpose": "Room-code input."
+      "slab-title": {
+        "displayName": "Slab title",
+        "purpose": "Game-screen slab titles: Game Info, Move History, Game Options."
       },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Input text."
-      },
-      "body-small": {
-        "displayName": "Body small",
-        "purpose": "Notes and helper lines."
-      },
-      "tagline": {
-        "displayName": "Tagline",
-        "purpose": "The italic line under the crest."
+      "tool": {
+        "displayName": "Tool",
+        "purpose": "Tool buttons and segmented controls."
       },
       "label": {
         "displayName": "Label",
         "purpose": "Field labels and note titles."
+      },
+      "stat-label": {
+        "displayName": "Stat label",
+        "purpose": "Labels above stat values in the side column."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Room-code input and the lobby room code, in Alegreya so digits read clearly."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Stat values and any number shown at size; lining tabular figures."
+      },
+      "name": {
+        "displayName": "Name",
+        "purpose": "Player names on chips and seats."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Input text and dialog copy."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Notes, helper lines, turn messages, popover and move rows."
+      },
+      "tagline": {
+        "displayName": "Tagline",
+        "purpose": "The italic line under the crest."
       }
     },
     "shadows": [
@@ -378,12 +552,22 @@
       {
         "name": "panel-rest",
         "value": "0 30px 60px -20px rgba(0,0,0,0.95)",
-        "purpose": "Setup panels."
+        "purpose": "Setup and dialog panels."
       },
       {
         "name": "plaque-frame",
         "value": "inset 0 0 0 3px #170f09, inset 0 0 0 4px rgba(227,183,91,0.55)",
         "purpose": "Inner gold hairline of a plaque."
+      },
+      {
+        "name": "slab-frame",
+        "value": "inset 0 0 0 3px #120b06, inset 0 0 0 4px rgba(227,183,91,0.32), 0 18px 36px -18px rgba(0,0,0,0.95)",
+        "purpose": "Game-screen slab: inner gold hairline and rest shadow; toasts use it at 0.3."
+      },
+      {
+        "name": "tool-rest",
+        "value": "inset 0 1px 0 rgba(255,230,170,0.06), 0 4px 10px -6px rgba(0,0,0,0.9)",
+        "purpose": "Tool buttons."
       },
       {
         "name": "panel-frame",
@@ -404,6 +588,36 @@
         "name": "emblem",
         "value": "drop-shadow(0 18px 22px rgba(0,0,0,0.75))",
         "purpose": "Emblem cube above the table."
+      },
+      {
+        "name": "board-grid",
+        "value": "0 0 0 1px rgba(227,183,91,0.4), inset 0 0 0 1px rgba(0,0,0,0.8), 0 18px 40px -18px rgba(0,0,0,0.95)",
+        "purpose": "Play board frame ring and drop."
+      },
+      {
+        "name": "square-well",
+        "value": "inset 0 1px 0 rgba(255,230,170,0.05), inset 0 -1px 0 rgba(0,0,0,0.5)",
+        "purpose": "Recessed board square."
+      },
+      {
+        "name": "piece-bevel",
+        "value": "inset 0 2px 0 rgba(255,255,255,0.28), inset 0 -3px 0 rgba(0,0,0,0.32), 0 2px 4px rgba(0,0,0,0.6)",
+        "purpose": "Raised piece on the board."
+      },
+      {
+        "name": "selected-ring",
+        "value": "0 0 0 2px #f6d98c, 0 0 12px rgba(246,217,140,0.55)",
+        "purpose": "Selected piece (state ring exception)."
+      },
+      {
+        "name": "turn-chip",
+        "value": "0 0 0 1px var(--pc), 0 6px 16px -8px var(--pc)",
+        "purpose": "Current-turn chip in the player colour (state ring exception)."
+      },
+      {
+        "name": "spell-target",
+        "value": "0 0 0 3px var(--cc-fx-color), 0 0 14px var(--cc-fx-color)",
+        "purpose": "Cube a chosen spell can hit, pulsing (state ring exception)."
       }
     ],
     "motion": [
@@ -419,8 +633,8 @@
       },
       {
         "name": "control",
-        "value": "160-180ms ease-out",
-        "purpose": "Hover and focus on controls."
+        "value": "140-200ms ease-out",
+        "purpose": "Hover, focus and state changes on controls."
       },
       {
         "name": "press",
@@ -429,8 +643,33 @@
       },
       {
         "name": "reduced-motion",
-        "value": "prefers-reduced-motion: reduce removes .cc-enter animation and control transitions",
+        "value": "prefers-reduced-motion: reduce removes the entrance, control transitions, movement and pulses; short fades remain",
         "purpose": "Accessibility."
+      },
+      {
+        "name": "timer-drain",
+        "value": "width 1s linear",
+        "purpose": "Turn timer fill."
+      },
+      {
+        "name": "target-pulse",
+        "value": "cc-target-pulse 900ms ease-in-out infinite alternate, opacity .55 to 1",
+        "purpose": "Spell target ring."
+      },
+      {
+        "name": "ward-spin",
+        "value": "cc-spin 3.2s linear infinite",
+        "purpose": "Ward ring."
+      },
+      {
+        "name": "card-in",
+        "value": "cc-card-in 360ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "purpose": "New spell card."
+      },
+      {
+        "name": "shake",
+        "value": "cc-shake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97), capped at 6px",
+        "purpose": "Fireball and the win."
       }
     ],
     "breakpoints": [
@@ -468,8 +707,20 @@
         "value": "8px gold diamond in a hairline rule, 3px night gap, 1px tarnished ring"
       }
     ],
-    "scope": "Title screen and pre-game setup (.cc-* in client/src/index.css). Lobby and game screens are outside this world for now.",
-    "cssRootVars": ":root{--cc-night:#0c0805;--cc-leather:#26190f;--cc-leather-deep:#170f09;--cc-gold:#e3b75b;--cc-gold-bright:#f6d98c;--cc-gold-dim:#8c6a30;--cc-bone:#efe3c8;--cc-bone-soft:#c9b993;--cc-ember:#e0683a}"
+    "scope": "Whole client: title screen and setup, lobby and invite page, game screen, spell bar, dialogs, toasts (.cc-* in client/src/index.css; 3D board palette in client/src/components/board3d/scene.js).",
+    "cssRootVars": ":root{--cc-night:#0c0805;--cc-leather:#26190f;--cc-leather-deep:#170f09;--cc-gold:#e3b75b;--cc-gold-bright:#f6d98c;--cc-gold-dim:#8c6a30;--cc-bone:#efe3c8;--cc-bone-soft:#c9b993;--cc-ember:#e0683a;--cc-radius-board:14px;--cc-radius-cell:8px;--cc-radius-cube:10px}",
+    "icons": "lucide-react line icons in the text colour; spells map fireball Flame, frost Snowflake, haste Zap, ward Shield, fallback Sparkles (client/src/spells/SpellIcon.jsx).",
+    "board3d": {
+      "ground": "#2a1c10",
+      "frame": "#3b2a14",
+      "squareGradient": [
+        "#0d0805",
+        "#1a110a",
+        "#22170d"
+      ],
+      "squareStroke": "rgba(227,183,91,0.12) 1.5px",
+      "axis": "700 Alegreya #c9a95c"
+    }
   },
   "components": [
     {
@@ -489,36 +740,12 @@
       "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-plaque{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:352px;min-height:60px;padding:12px 36px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:1.0625rem;letter-spacing:.06em;line-height:1.15;color:#efe3c8;background:linear-gradient(180deg,#33231a 0%,#26190f 45%,#170f09 100%);border:1px solid #5d4520;border-radius:6px;box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px rgba(227,183,91,.55),0 12px 26px -10px rgba(0,0,0,.9);cursor:pointer;transition:color 180ms ease-out,box-shadow 180ms ease-out,transform 180ms cubic-bezier(.16,1,.3,1)}.ds-plaque::before,.ds-plaque::after{content:'';position:absolute;top:50%;width:7px;height:7px;background:#e3b75b;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 2px #170f09;opacity:.85}.ds-plaque::before{left:12px}.ds-plaque::after{right:12px}.ds-plaque:hover{color:#fff8e6;transform:translateY(-1px);box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px #e3b75b,0 12px 26px -10px rgba(0,0,0,.9)}.ds-plaque:active{transform:translateY(1px)}.ds-plaque:focus-visible{outline:2px solid #f6d98c;outline-offset:3px}.ds-plaque--seal{min-height:66px;font-size:1.1875rem;color:#2b1a06;background:linear-gradient(180deg,#f3d488 0%,#ddb05a 48%,#c29239 100%);border-color:#6b4a16;text-shadow:0 1px 0 rgba(255,244,210,.55);box-shadow:inset 0 1px 0 rgba(255,246,215,.7),inset 0 0 0 3px rgba(255,236,180,.22),inset 0 0 0 4px rgba(60,36,8,.55),0 14px 30px -10px rgba(0,0,0,.95)}.ds-plaque--seal::before,.ds-plaque--seal::after{background:#5a3b0d;box-shadow:0 0 0 2px rgba(255,236,180,.5)}.ds-plaque--seal:hover{color:#1d1003;filter:brightness(1.06);box-shadow:inset 0 1px 0 rgba(255,246,215,.7),inset 0 0 0 3px rgba(255,236,180,.22),inset 0 0 0 4px rgba(60,36,8,.8),0 14px 30px -10px rgba(0,0,0,.95)}"
     },
     {
-      "name": "Quiet Plaque",
-      "kind": "button",
-      "refersTo": "plaque-quiet",
-      "description": "Secondary utility such as How to play.",
-      "html": "<div class=\"ds-table\"><button class=\"ds-quiet\">How to play</button></div>",
-      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-quiet{min-height:44px;padding:8px 28px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.875rem;letter-spacing:.06em;color:#e3b75b;background:rgba(14,9,5,.92);border:1px solid transparent;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(227,183,91,.35),0 8px 18px -8px rgba(0,0,0,.9);cursor:pointer;transition:color 180ms ease-out,box-shadow 180ms ease-out}.ds-quiet:hover{color:#f6d98c;box-shadow:inset 0 0 0 1px #e3b75b}.ds-quiet:active{transform:translateY(1px)}.ds-quiet:focus-visible{outline:2px solid #f6d98c;outline-offset:3px}"
-    },
-    {
-      "name": "Rejoin Plaque",
-      "kind": "button",
-      "refersTo": "plaque",
-      "description": "Leather plaque with the ember dot, shown when a saved room exists.",
-      "html": "<div class=\"ds-table\"><button class=\"ds-plaque\"><span class=\"ds-ember\"></span>Rejoin Room ABC123</button></div>",
-      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-plaque{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:352px;min-height:60px;padding:12px 36px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:1.0625rem;letter-spacing:.06em;line-height:1.15;color:#efe3c8;background:linear-gradient(180deg,#33231a 0%,#26190f 45%,#170f09 100%);border:1px solid #5d4520;border-radius:6px;box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px rgba(227,183,91,.55),0 12px 26px -10px rgba(0,0,0,.9);cursor:pointer;transition:color 180ms ease-out,box-shadow 180ms ease-out,transform 180ms cubic-bezier(.16,1,.3,1)}.ds-plaque::before,.ds-plaque::after{content:'';position:absolute;top:50%;width:7px;height:7px;background:#e3b75b;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 2px #170f09;opacity:.85}.ds-plaque::before{left:12px}.ds-plaque::after{right:12px}.ds-plaque:hover{color:#fff8e6;transform:translateY(-1px);box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px #e3b75b,0 12px 26px -10px rgba(0,0,0,.9)}.ds-plaque:active{transform:translateY(1px)}.ds-plaque:focus-visible{outline:2px solid #f6d98c;outline-offset:3px}.ds-ember{width:8px;height:8px;border-radius:50%;background:#e0683a;box-shadow:0 0 10px 2px rgba(224,104,58,.6);flex-shrink:0}"
-    },
-    {
       "name": "Text Input",
       "kind": "input",
       "refersTo": "input",
-      "description": "Recessed well with a gold Cinzel label and optional hint.",
+      "description": "Recessed well with a gold Cinzel label and optional hint; the room-code variant is centred Alegreya 800 caps.",
       "html": "<div class=\"ds-table\"><label class=\"ds-field\"><span class=\"ds-label\">Your nickname <span class=\"ds-hint\">optional</span></span><input class=\"ds-input\" placeholder=\"Enter a nickname\"></label></div>",
       "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-field{display:block;width:100%;max-width:352px}.ds-label{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.8125rem;letter-spacing:.1em;color:#e3b75b}.ds-hint{margin-left:auto;font-family:Alegreya,Georgia,serif;font-weight:500;font-size:.875rem;letter-spacing:0;color:#c9b993}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font-family:Alegreya,Georgia,serif;font-size:1.0625rem;color:#efe3c8;background:#0e0905;border:1px solid #5a4421;border-radius:6px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6);caret-color:#e3b75b;transition:border-color 160ms ease-out,box-shadow 160ms ease-out}.ds-input::placeholder{color:#8f7f5f}.ds-input:hover{border-color:#8c6a30}.ds-input:focus,.ds-input:focus-visible{outline:none;border-color:#e3b75b;box-shadow:inset 0 2px 6px rgba(0,0,0,.6),0 0 0 3px rgba(227,183,91,.25)}"
-    },
-    {
-      "name": "Room Code Input",
-      "kind": "input",
-      "refersTo": "input",
-      "description": "Centred Cinzel caps for the 6-character code.",
-      "html": "<div class=\"ds-table\"><input class=\"ds-code\" value=\"ABC123\" maxlength=\"6\"></div>",
-      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-code{box-sizing:border-box;width:100%;max-width:352px;padding:12px 14px 12px 1.2em;text-align:center;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:1.75rem;letter-spacing:.35em;text-transform:uppercase;color:#efe3c8;background:#0e0905;border:1px solid #5a4421;border-radius:6px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}.ds-code:hover{border-color:#8c6a30}.ds-code:focus-visible{outline:none;border-color:#e3b75b;box-shadow:inset 0 2px 6px rgba(0,0,0,.6),0 0 0 3px rgba(227,183,91,.25)}"
     },
     {
       "name": "Choice Group",
@@ -543,32 +770,83 @@
       "description": "Metallic gold Cinzel title over the gem rule (emblem image omitted in the snippet).",
       "html": "<div class=\"ds-table\"><h1 class=\"ds-crest\">Cube Connect</h1><div class=\"ds-rule\"><span class=\"ds-gem\"></span></div><p class=\"ds-tag\">Get four in a row, but every cube has to stay connected. For 2–6 friends.</p></div>",
       "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-crest{margin:0;font-family:Cinzel,Georgia,serif;font-weight:900;font-size:3.5rem;line-height:1;letter-spacing:.04em;text-align:center;color:#e3b75b;background:linear-gradient(180deg,#fff3cf 0%,#f3cf7a 34%,#b9862c 58%,#e6be66 76%,#8d6420 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 1px #2a1a07) drop-shadow(0 10px 18px rgba(0,0,0,.7))}.ds-rule{display:flex;align-items:center;gap:12px;width:260px}.ds-rule::before,.ds-rule::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#8c6a30)}.ds-rule::after{background:linear-gradient(90deg,#8c6a30,transparent)}.ds-gem{width:8px;height:8px;transform:rotate(45deg);background:#e3b75b;box-shadow:0 0 0 3px #0c0805,0 0 0 4px #8c6a30}.ds-tag{margin:0;font-family:Alegreya,Georgia,serif;font-style:italic;font-size:1.125rem;color:#c9b993}"
+    },
+    {
+      "name": "Tool Buttons and Segmented Control",
+      "kind": "button",
+      "refersTo": "tool",
+      "description": "Small leather tools for the header and board toolbars: default, pressed, ghost, ember, and the 2D/3D segmented control.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-row\"><button class=\"ds-tool\">Options</button><button class=\"ds-tool\" aria-pressed=\"true\">Hints</button><button class=\"ds-tool ds-tool--ghost\">Zoom</button><button class=\"ds-tool ds-tool--ember\">Reset</button></div><div class=\"ds-seg\"><button aria-pressed=\"true\">2D</button><button aria-pressed=\"false\">3D</button></div></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.ds-tool{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;min-width:40px;padding:6px 14px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.8125rem;letter-spacing:.06em;color:#efe3c8;background:linear-gradient(180deg,#2a1c12 0%,#1a110a 100%);border:1px solid #4f3b1c;border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,230,170,.06),0 4px 10px -6px rgba(0,0,0,.9);cursor:pointer;transition:color 160ms ease-out,border-color 160ms ease-out}.ds-tool:hover{color:#fff8e6;border-color:#8c6a30}.ds-tool:active{transform:translateY(1px)}.ds-tool:focus-visible{outline:2px solid #f6d98c;outline-offset:2px}.ds-tool[aria-pressed=true]{color:#2b1a06;background:linear-gradient(180deg,#f1d28a,#c99a42);border-color:#6b4a16}.ds-tool--ghost{background:transparent;border-color:transparent;box-shadow:none;color:#c9b993}.ds-tool--ghost:hover{background:rgba(227,183,91,.08);border-color:rgba(227,183,91,.25)}.ds-tool--ember{color:#ffcfb8;border-color:#7a2e1a;background:linear-gradient(180deg,#3b1a10,#26100a)}.ds-tool--ember:hover{color:#fff;border-color:#e0683a}.ds-seg{display:inline-flex;border:1px solid #4f3b1c;border-radius:6px;overflow:hidden;background:#120c07}.ds-seg button{min-height:40px;padding:0 12px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.8125rem;color:#c9b993;background:none;border:0;cursor:pointer;transition:color 160ms,background-color 160ms}.ds-seg button+button{border-left:1px solid #4f3b1c}.ds-seg button:hover{color:#efe3c8}.ds-seg button[aria-pressed=true]{color:#2b1a06;background:linear-gradient(180deg,#f1d28a,#c99a42)}.ds-seg button:focus-visible{outline:2px solid #f6d98c;outline-offset:-2px}"
+    },
+    {
+      "name": "Player Chips and Timer",
+      "kind": "chip",
+      "refersTo": "player-chip",
+      "description": "Who is playing; the current turn lights in the player's colour. The turn timer sits beside them.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-row\"><div class=\"ds-chip ds-chip--turn\" style=\"--pc:#3b82f6\"><span class=\"ds-piece\"></span><div><div class=\"ds-name\">Argy</div><div class=\"ds-sub\">11 cubes</div></div></div><div class=\"ds-chip\" style=\"--pc:#ef4444\"><span class=\"ds-piece\"></span><div><div class=\"ds-name\">Mira</div><div class=\"ds-sub\">12 cubes</div></div></div></div><div class=\"ds-timer\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#e3b75b\" stroke-width=\"2\" stroke-linecap=\"round\"><line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/></svg><span class=\"ds-secs\">24s</span><span class=\"ds-track\"><span class=\"ds-fill\"></span></span></div></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.ds-chip{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:6px;color:#c9b993;background:#140d08;border:1px solid #3a2b15;font-family:Alegreya,Georgia,serif;transition:background-color 200ms,border-color 200ms,color 200ms}.ds-piece{width:16px;height:16px;border-radius:4px;flex-shrink:0;background:var(--pc);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.3)}.ds-name{font-weight:800;font-size:.9375rem;line-height:1.15}.ds-sub{font-size:.75rem;line-height:1.15;opacity:.85}.ds-chip--turn{color:#efe3c8;border-color:var(--pc);background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 30%,#1a110a),color-mix(in srgb,var(--pc) 14%,#120b06));box-shadow:0 0 0 1px var(--pc),0 6px 16px -8px var(--pc)}.ds-timer{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:6px;background:#140d08;border:1px solid #3a2b15;color:#efe3c8;font-family:Alegreya,Georgia,serif;font-weight:700;font-variant-numeric:lining-nums tabular-nums}.ds-track{width:112px;height:4px;border-radius:2px;background:#0b0704;box-shadow:0 0 0 1px #3a2b15;overflow:hidden}.ds-fill{display:block;width:62%;height:100%;background:linear-gradient(90deg,#c99a42,#f1d28a)}"
+    },
+    {
+      "name": "Play Board",
+      "kind": "custom",
+      "refersTo": "board-grid",
+      "description": "Walnut board: recessed squares, bevelled pieces in pure player colours, gold move targets, Alegreya axes.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-board\"><span class=\"ds-ax\"></span><span class=\"ds-ax\">1</span><span class=\"ds-ax\">2</span><span class=\"ds-ax\">3</span><span class=\"ds-ax\">4</span><span class=\"ds-ax\">1</span><div class=\"ds-grid\"><span class=\"ds-cell\"></span><span class=\"ds-cell ds-target\"></span><span class=\"ds-cell\"></span><span class=\"ds-cell\"></span><span class=\"ds-cell ds-piece2\" style=\"--pc:#3b82f6\"></span><span class=\"ds-cell ds-piece2\" style=\"--pc:#3b82f6\"></span><span class=\"ds-cell ds-piece2 ds-sel\" style=\"--pc:#ef4444\"></span><span class=\"ds-cell ds-target\"></span><span class=\"ds-cell\"></span><span class=\"ds-cell ds-piece2\" style=\"--pc:#22c55e\"></span><span class=\"ds-cell\"></span><span class=\"ds-cell\"></span></div><span class=\"ds-ax\">2</span><span class=\"ds-ax\">3</span></div></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-board{display:grid;grid-template-columns:20px repeat(4,40px);grid-template-rows:20px repeat(3,40px);gap:4px}.ds-ax{display:flex;align-items:center;justify-content:center;font-family:Alegreya,Georgia,serif;font-weight:700;font-size:.8125rem;color:#c9a95c;font-variant-numeric:lining-nums tabular-nums}.ds-board>.ds-ax:nth-child(n+6){grid-column:1}.ds-board>.ds-ax:nth-child(6){grid-row:2}.ds-board>.ds-ax:nth-child(8){grid-row:3}.ds-board>.ds-ax:nth-child(9){grid-row:4}.ds-grid{grid-column:2/6;grid-row:2/5;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin:-4px;background:#0a0604;border:4px solid #3b2a14;border-radius:14px;box-shadow:0 0 0 1px rgba(227,183,91,.4),inset 0 0 0 1px rgba(0,0,0,.8),0 18px 40px -18px rgba(0,0,0,.95)}.ds-cell{border-radius:8px;background:#1c130c;box-shadow:inset 0 1px 0 rgba(255,230,170,.05),inset 0 -1px 0 rgba(0,0,0,.5);cursor:pointer;transition:background-color 160ms}.ds-cell:hover{background:#2a1d12}.ds-target{box-shadow:inset 0 0 0 2px rgba(227,183,91,.55)}.ds-piece2{background:var(--pc);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.32),0 2px 4px rgba(0,0,0,.6)}.ds-piece2:hover{background:var(--pc);filter:brightness(1.1)}.ds-sel{box-shadow:0 0 0 2px #f6d98c,0 0 12px rgba(246,217,140,.55);position:relative;z-index:1}"
+    },
+    {
+      "name": "Spell Bar Card",
+      "kind": "card",
+      "refersTo": "spell-card",
+      "description": "Leather spell card on the violet-tinted spell bar: icon well, cost coin, Cinzel name, rules text.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-bar\"><button class=\"ds-card ds-ready\" style=\"--sc:#f97316\"><span class=\"ds-top\"><span class=\"ds-well\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/></svg></span><span class=\"ds-cost\">3</span></span><span class=\"ds-cname\">Fireball</span><span class=\"ds-text\">Burn a cube and its neighbours.</span></button><button class=\"ds-card\" disabled style=\"--sc:#38bdf8\"><span class=\"ds-top\"><span class=\"ds-well\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\"><path d=\"M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1\"/></svg></span><span class=\"ds-cost\">2</span></span><span class=\"ds-cname\">Frost Lock</span><span class=\"ds-why\">Not enough mana</span></button></div></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-bar{display:flex;gap:10px;padding:14px;border:1px solid #5d4520;border-radius:10px;background:radial-gradient(120% 160% at 0% 0%,rgba(124,58,237,.22),transparent 60%),linear-gradient(180deg,#1d1220 0%,#120a10 100%);box-shadow:inset 0 0 0 3px #120b06,inset 0 0 0 4px rgba(227,183,91,.32)}.ds-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:150px;padding:10px;text-align:left;font-family:Alegreya,Georgia,serif;color:#efe3c8;background:linear-gradient(180deg,#2a1c12 0%,#180f09 100%);border:1px solid #4f3b1c;border-radius:6px;box-shadow:inset 0 0 0 2px #120b06,inset 0 0 0 3px rgba(227,183,91,.2),0 8px 18px -10px rgba(0,0,0,.9);cursor:pointer;transition:transform 160ms ease-out,box-shadow 160ms ease-out}.ds-ready{border-color:#8c6a30;box-shadow:inset 0 0 0 2px #120b06,inset 0 0 0 3px rgba(227,183,91,.55),0 8px 18px -10px rgba(0,0,0,.9)}.ds-ready:hover{transform:translateY(-3px);border-color:#e3b75b}.ds-card:focus-visible{outline:2px solid #f6d98c;outline-offset:2px}.ds-card:disabled{cursor:not-allowed}.ds-card:disabled .ds-well,.ds-card:disabled .ds-cname{opacity:.55}.ds-top{display:flex;width:100%;justify-content:space-between;align-items:center}.ds-well{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;color:var(--sc);background:color-mix(in srgb,var(--sc) 16%,#0e0905);border:1px solid color-mix(in srgb,var(--sc) 45%,#3a2b15)}.ds-cost{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-weight:800;font-size:.8125rem;color:#e9ddff;background:#24163a;border:1px solid #6d55a8}.ds-cname{font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.875rem;letter-spacing:.03em;color:#e3b75b}.ds-text{font-size:.75rem;line-height:1.3;color:#c9b993}.ds-why{font-size:.75rem;font-weight:700;color:#f0b067}"
+    },
+    {
+      "name": "Lobby Seats",
+      "kind": "custom",
+      "refersTo": "seat",
+      "description": "Lobby room code and seat list with ready badges; your seat lit, empty seats dashed.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-code\">K7Q2M1</div><ul class=\"ds-seats\"><li class=\"ds-seat ds-you\"><span class=\"ds-p\" style=\"background:#3b82f6\"></span><span class=\"ds-sname\">Argy<span class=\"ds-role\">(You)</span><span class=\"ds-role\">(Host)</span></span><button class=\"ds-badge ds-badge--ready\">Ready</button></li><li class=\"ds-seat\"><span class=\"ds-p\" style=\"background:#ef4444\"></span><span class=\"ds-sname\">Mira</span><span class=\"ds-badge\">Not ready</span></li><li class=\"ds-seat ds-empty\">Waiting for a player</li></ul></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-code{box-sizing:border-box;width:100%;max-width:380px;padding:12px 8px 12px .8em;text-align:center;font-family:Alegreya,Georgia,serif;font-weight:800;font-size:2.25rem;letter-spacing:.3em;color:#f6d98c;background:#0e0905;border:1px solid #5a4421;border-radius:6px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}.ds-seats{list-style:none;margin:0;padding:0;width:100%;max-width:380px;display:flex;flex-direction:column;gap:8px}.ds-seat{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:6px;background:#120c07;border:1px solid #3a2b15;font-family:Alegreya,Georgia,serif}.ds-you{border-color:#8c6a30;background:linear-gradient(180deg,#1f150c,#150e08)}.ds-empty{border-style:dashed;background:transparent;color:#c9b993;font-style:italic}.ds-p{width:20px;height:20px;border-radius:4px;flex-shrink:0;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.3)}.ds-sname{flex:1;font-weight:800;color:#efe3c8}.ds-role{margin-left:6px;font-weight:500;font-size:.875rem;color:#e3b75b}.ds-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-family:Alegreya,Georgia,serif;font-size:.8125rem;font-weight:700;color:#c9b993;border:1px solid #4a3819;background:#0e0905}.ds-badge--ready{color:#bfe8c4;border-color:#3f7a49;background:#0f1a10}button.ds-badge{cursor:pointer}button.ds-badge:hover{border-color:#8c6a30}button.ds-badge:focus-visible{outline:2px solid #f6d98c;outline-offset:2px}"
     }
   ],
   "narrative": {
     "northStar": "The Candlelit Game Table",
-    "overview": "The category standard played straight: a dark fantasy title screen at night, the game already set on a walnut table, the board receding in perspective behind a gold inscriptional title. Everything the player touches is a dark leather plaque framed in a double gold hairline, riveted with diamond studs; the one action that matters most is a solid gold seal. Light comes from a warm pool on the table and dies into a near-black vignette at the edges, so the eye lands on the crest and the column of plaques.\n\nThe world borrows from the emblem cube (compass rose, dragon, shield, polyhedral die): metal, leather, parchment-bone, and the six player colours as cubes dimmed by the dark. It refuses the candy mobile-game kit (glossy bubble buttons, rounded display faces, saturated gradients) and the flat white-card web form. Party energy comes from the game on the table and the copy, not from bright chrome.\n\nThis world currently covers the title screen and pre-game setup (menu, Play Locally, Create Online Room, Join Room). The lobby and in-game screens still use the older slate and white Tailwind look and sit outside this system until they are brought onto the table.",
+    "overview": "The category standard played straight: a dark fantasy title screen at night, the game already set on a walnut table, the board receding in perspective behind a gold inscriptional title. Everything the player touches is a dark leather plaque framed in a double gold hairline, riveted with diamond studs; the one action that matters most is a solid gold seal. Light comes from a warm pool on the table and dies into a near-black vignette at the edges, so the eye lands on the crest and the column of plaques.\n\nThe world borrows from the emblem cube (compass rose, dragon, shield, polyhedral die): metal, leather, parchment-bone, and the six player colours as cubes dimmed by the dark. It refuses the candy mobile-game kit (glossy bubble buttons, rounded display faces, saturated gradients) and the flat white-card web form. Party energy comes from the game on the table and the copy, not from bright chrome.\n\nThe same table carries the whole game: the title screen and setup, the lobby and invite page (a single framed panel like the setup screens), and the game screen, where every card is a leather slab with a gold hairline and the board itself is walnut with recessed squares and bevelled pieces. Overlays (spell bar, confirm dialogs, how-to-play, toasts) are cut from the same leather.",
     "keyCharacteristics": [
       "Near-black walnut ground with fine film grain and a warm radial pool of candlelight.",
-      "Gold metallic Cinzel capitals for display; bone-white Alegreya for reading.",
+      "Gold metallic Cinzel capitals for display; bone-white Alegreya for reading, names and numbers.",
       "Framed leather plaques with gold diamond studs; one gold seal per screen.",
       "The 20×20 board in perspective behind the content, carrying a real connected game.",
+      "In play, leather slabs and a walnut board; gold marks the one active thing, the player colour marks whose turn it is.",
       "One entrance motion: elements surface out of the dark, staggered."
     ],
     "rules": [
       {
         "name": "The One Light Rule",
-        "body": "Gold is the only luminous colour. Nothing else glows except the ember dot; the player colours are dimmed by the dark, never neon.",
+        "body": "Gold is the only luminous colour. Nothing else glows except the ember dot and functional in-play state rings; the player colours are never neon chrome.",
+        "section": "colors"
+      },
+      {
+        "name": "The State Ring Exception",
+        "body": "In play, a ring may glow when it marks game state the player must read at a glance: spell targets (pulsing in the spell's colour), the turning gold Ward ring, the icy Frost shell, the Bright Gold selected-piece ring, another player's remote selection, and the soft drop shadow in the player colour under the current-turn chip. These are information, not decoration; no other surface glows.",
         "section": "colors"
       },
       {
         "name": "The One Seal Rule",
-        "body": "Each screen has at most one gold seal plaque, and it is the primary action. Every other action is leather or quiet.",
+        "body": "Each screen has at most one gold seal plaque, and it is the primary action. Every other action is leather, quiet, or a tool button. Pressed tools and selected segments use the smaller gold fill, not the seal plaque.",
         "section": "colors"
       },
       {
         "name": "The Inscription Rule",
-        "body": "Cinzel is for words that act as signs or controls; anything read as a sentence is Alegreya.",
+        "body": "Cinzel is for words that act as signs, labels or controls; anything read as a sentence is Alegreya.",
+        "section": "typography"
+      },
+      {
+        "name": "The Numeral Rule",
+        "body": "Names and numbers are always Alegreya, with lining figures where they line up in columns. Cinzel has no lowercase and its 1 reads as an I, so a count, coordinate, code or timer in Cinzel is a bug.",
         "section": "typography"
       },
       {
@@ -578,18 +856,24 @@
       }
     ],
     "dos": [
-      "**Do** set every pre-game screen on the table (`TableScreen`) so the walnut ground, grain, vignette and board come with it.",
-      "**Do** use exactly one seal plaque per screen, for the primary action.",
+      "**Do** set every screen on the table (`TableScreen` for menus and the lobby, `cc-table--play` for the game) so the walnut ground, grain and vignette come with it.",
+      "**Do** build game-screen cards from the leather slab (1px #5d4520 border, inset gold hairline at 32%, 10px radius).",
+      "**Do** use exactly one seal plaque per screen, for the primary action; pressed tools and selected segments use the smaller #f1d28a to #c99a42 fill.",
       "**Do** frame interactive surfaces with the double frame: 1px Frame Brown (#5d4520) border plus an inset gold hairline.",
-      "**Do** keep display and control text in Cinzel and sentences in Alegreya.",
-      "**Do** show the board with a legal, orthogonally connected game; the backdrop is the rules made visible.",
+      "**Do** keep display, label and control text in Cinzel and sentences in Alegreya.",
+      "**Do** set every name and number (counts, coordinates, codes, timers, costs, axes) in Alegreya with lining figures.",
+      "**Do** keep the player colours pure on the play pieces, and mark the current turn with that player's colour on their chip.",
+      "**Do** draw spell and status icons as lucide line icons in the text colour (`SpellIcon`), not emoji.",
+      "**Do** show the title board with a legal, orthogonally connected game; the backdrop is the rules made visible.",
       "**Do** keep the six player colours exactly as defined, and pair them with names or positions where telling players apart matters.",
-      "**Do** respect reduced motion by dropping the entrance and transitions."
+      "**Do** respect reduced motion by dropping the entrance, transitions and pulses."
     ],
     "donts": [
-      "**Don't** add a second luminous colour or neon glows; gold is the only light (the ember dot is the single exception, for a live saved room).",
+      "**Don't** add a second luminous colour or neon glows to chrome; gold is the only light. The ember dot and the functional in-play state rings (spell targets, ward, freeze, selected and remote-selected pieces) are the only exceptions.",
+      "**Don't** set a number or a player name in Cinzel; its 1 reads as an I.",
       "**Don't** use glossy candy buttons, rounded bubbly display faces, or bright gradient backgrounds.",
-      "**Don't** put flat white cards or slate Tailwind panels inside the table world.",
+      "**Don't** put flat white cards or slate Tailwind panels anywhere in the game; every surface sits on the table.",
+      "**Don't** fill a surface with Arcane Violet; it is a faint tint for the spellbook only.",
       "**Don't** draw gold frames as outer glows or offset shadows; frames are inset.",
       "**Don't** redraw or restyle the emblem cube; use the existing art.",
       "**Don't** stack more than one entrance animation or add looping ambient motion to the menu."

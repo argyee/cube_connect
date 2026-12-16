@@ -35,7 +35,9 @@ const EmotePanel = ({ onSendEmote, playerEmotes, players }) => {
       {/* Emote Button */}
       <button
         onClick={() => setShowPanel(!showPanel)}
-        className={`flex items-center gap-2 ${showPanel ? 'bg-blue-600' : 'bg-slate-600'} hover:bg-blue-700 text-white px-2.5 sm:px-4 py-2 rounded-lg transition-colors text-sm`}
+        className="cc-tool"
+        aria-pressed={showPanel}
+        aria-label="Send an emote"
         title="Send Emote"
       >
         <Smile size={16} />
@@ -44,13 +46,13 @@ const EmotePanel = ({ onSendEmote, playerEmotes, players }) => {
 
       {/* Emote Selection Panel */}
       {showPanel && (
-        <div className="absolute right-0 mt-2 bg-white rounded-lg shadow-xl border border-slate-200 z-50 p-3" style={{ width: '300px' }}>
+        <div className="cc-slab cc-pop" style={{ width: '300px' }}>
           <div className="flex flex-wrap gap-2 justify-center">
             {EMOTES.map((emote) => (
               <button
                 key={emote}
                 onClick={() => handleEmoteClick(emote)}
-                className="text-3xl hover:scale-125 transition-transform active:scale-95 p-1 hover:bg-slate-100 rounded"
+                className="cc-emote"
               >
                 {emote}
               </button>
@@ -67,14 +69,14 @@ const EmotePanel = ({ onSendEmote, playerEmotes, players }) => {
           return (
             <div
               key={emote.id}
-              className="flex items-center gap-3 bg-white rounded-lg shadow-2xl px-4 py-3 emote-animation border border-slate-100"
+              className="cc-slab cc-toast emote-animation"
             >
               <div
-                className="w-4 h-4 rounded-full flex-shrink-0"
-                style={{ backgroundColor: player?.color || '#cbd5e1' }}
+                className="cc-chip__piece"
+                style={{ '--pc': player?.color || '#8c6a30' }}
               />
               <div className="flex flex-col gap-1 min-w-0">
-                <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                <span className="cc-chip__name" style={{ color: 'var(--cc-gold)' }}>
                   {playerName}
                 </span>
               </div>

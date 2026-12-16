@@ -35,9 +35,10 @@ const Cube = ({
         backgroundColor: color,
         opacity: isDragging ? 0 : 1,
         transform: isSelected ? 'scale(1.05)' : undefined,
-        boxShadow: isSelected 
-          ? '0 0 0 3px #facc15'
-          : '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
+        // A bevel so the cube reads as a piece on the board; gold ring when picked up
+        boxShadow: isSelected
+          ? 'inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 0 0 2px #f6d98c, 0 0 12px rgba(246, 217, 140, 0.55)'
+          : 'inset 0 2px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 0 rgba(0, 0, 0, 0.32), 0 2px 4px rgba(0, 0, 0, 0.6)',
         transition: isDragging 
           ? 'none' 
           : 'transform 0.15s ease-out, box-shadow 0.15s ease-out',

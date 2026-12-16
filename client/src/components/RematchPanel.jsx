@@ -27,14 +27,12 @@ const RematchPanel = () => {
 
   return (
     <div className="mt-2 flex flex-col items-center gap-2" aria-live="polite">
-      <p className="text-sm text-slate-600">{status}</p>
+      <p className="text-sm" style={{ color: 'var(--cc-bone-soft)' }}>{status}</p>
       <button
         onClick={() => voteRematch(!iVoted)}
         disabled={alone && !iVoted}
         aria-pressed={iVoted}
-        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed ${
-          iVoted ? 'bg-slate-200 hover:bg-slate-300 text-slate-700' : 'bg-green-600 hover:bg-green-700 text-white'
-        }`}
+        className={`cc-plaque ${iVoted ? '' : 'cc-plaque--seal'} max-w-xs`}
       >
         <RotateCw size={16} aria-hidden="true" />
         {iVoted ? 'Cancel rematch' : 'Play again'}

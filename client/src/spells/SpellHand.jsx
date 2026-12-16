@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { SPELLS, MAX_MANA, castBlocker } from '@shared/rules';
+import SpellIcon from './SpellIcon';
 
 // Each spell's colour, for its card, its aim glow and its effects
 export const SPELL_THEME = {
@@ -32,8 +33,8 @@ export const ManaOrbs = ({ mana = 0, size = 'md' }) => {
           className={`cc-mana-orb rounded-full ${dim} ${i < mana && i >= popFrom ? 'cc-mana-new' : ''}`}
           style={
             i < mana
-              ? { background: 'radial-gradient(circle at 35% 30%, #f5d0fe, #a855f7 55%, #6b21a8)', boxShadow: '0 0 6px rgba(168,85,247,0.8)' }
-              : { background: 'rgba(148,163,184,0.35)', boxShadow: 'inset 0 0 0 1px rgba(100,116,139,0.5)' }
+              ? { background: 'radial-gradient(circle at 35% 30%, #e9d5ff, #9b6be0 55%, #5b2a9a)', boxShadow: 'inset 0 -1px 0 rgba(0,0,0,0.35)' }
+              : { background: '#0e0905', boxShadow: 'inset 0 0 0 1px #4a3819' }
           }
         />
       ))}
@@ -72,29 +73,29 @@ const SpellHand = ({ arcane, viewer, players, currentPlayer, isOnlineMode, winne
   let status;
   if (winner) status = null;
   else if (aimingSpell) status = SPELL_THEME[aimingSpell.id].verb;
-  else if (hasteLeft) status = '⚡ Haste: one more place or move';
+  else if (hasteLeft) status = 'Haste: one more place or move';
   else if (!myTurn) status = isOnlineMode ? `${players[currentPlayer]?.name}'s turn` : null;
   else if (arcane.turn.cast) status = 'Spell cast. Now place or move';
   else status = 'Cast a spell first, or just play';
 
   return (
-    <div className="rounded-lg shadow-lg mb-2 sm:mb-4 p-2 sm:p-3 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white">
+    <section className="cc-slab cc-spellbar mb-2 sm:mb-4 p-2.5 sm:p-3.5" aria-label="Spells">
       <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-3 h-3 rounded flex-shrink-0" style={{ backgroundColor: player?.color }} />
-          <span className="text-xs sm:text-sm font-semibold truncate">
+          <span className="cc-chip__piece" style={{ '--pc': player?.color, width: 14, height: 14 }} aria-hidden="true" />
+          <span className="cc-chip__name truncate" style={{ color: 'var(--cc-gold)' }}>
             {isOnlineMode ? 'Your spells' : `${player?.name}'s spells`}
           </span>
           <ManaOrbs mana={mana} />
-          <span className="text-[11px] text-violet-200 tabular-nums">{mana}/{MAX_MANA}</span>
+          <span className="text-xs tabular-nums" style={{ color: '#d8c8ff' }}>{mana}/{MAX_MANA}</span>
         </div>
-        <div className="flex items-center gap-2 text-[11px] sm:text-xs text-indigo-100" aria-live="polite">
-          {status && <span className={hasteLeft ? 'cc-haste-pulse rounded px-1.5 py-0.5 bg-yellow-400/20 text-yellow-100 font-semibold' : ''}>{status}</span>}
+        <div className="flex items-center gap-2 text-xs sm:text-sm italic" style={{ color: 'var(--cc-bone-soft)' }} aria-live="polite">
+          {status && <span className={hasteLeft ? "cc-haste-pulse rounded px-1.5 py-0.5 not-italic font-semibold text-[#f6d98c] bg-[rgba(227,183,91,0.14)]" : ''}>{status}</span>}
           {aimingSpell && (
             <button
               type="button"
               onClick={onCancel}
-              className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 font-semibold"
+              className="cc-tool cc-tool--sm not-italic"
             >
               Cancel
             </button>
@@ -118,30 +119,24 @@ const SpellHand = ({ arcane, viewer, players, currentPlayer, isOnlineMode, winne
               onClick={() => (isAiming ? onCancel() : onPick(index))}
               aria-pressed={isAiming}
               title={spell.text}
-              className={`cc-card ${newSlots.has(index) ? 'cc-card-new' : ''} ${ready ? 'cc-card-ready' : ''} ${isAiming ? 'cc-card-aiming' : ''}
-                relative text-left rounded-lg p-1.5 sm:p-2.5 bg-gradient-to-br ${theme.from} ${theme.to} focus:outline-none focus:ring-2 focus:ring-white
-                ${ready || isAiming ? 'shadow-lg' : 'opacity-45 saturate-50 cursor-not-allowed'}`}
-              style={isAiming ? { boxShadow: `0 0 0 3px #fff, 0 0 18px ${theme.color}` } : undefined}
+              className={`cc-card cc-spellcard ${newSlots.has(index) ? 'cc-card-new' : ''} ${ready ? 'cc-card-ready is-ready' : ''} ${isAiming ? 'cc-card-aiming is-aiming' : ''}
+                relative text-left rounded-lg p-2 sm:p-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f6d98c]`}
+              style={{ '--sc': theme.color }}
             >
               <div className="flex items-start justify-between gap-1">
-                <span className="text-lg sm:text-2xl leading-none drop-shadow" aria-hidden="true">{spell.icon}</span>
-                <span
-                  className="flex items-center justify-center rounded-full text-[11px] sm:text-xs font-bold w-5 h-5 sm:w-6 sm:h-6 bg-violet-950/70 ring-1 ring-violet-300/60"
-                  title={`Costs ${spell.cost} mana`}
-                >
-                  {spell.cost}
-                </span>
+                <span className="cc-spellcard__well"><SpellIcon id={id} /></span>
+                <span className="cc-spellcard__cost" title={`Costs ${spell.cost} mana`}>{spell.cost}</span>
               </div>
-              <div className="mt-1 text-xs sm:text-sm font-bold leading-tight drop-shadow-sm">{spell.name}</div>
-              <div className="hidden sm:block mt-0.5 text-[11px] leading-snug text-white/90 line-clamp-2">{spell.text}</div>
+              <div className="cc-spellcard__name mt-1.5 text-xs sm:text-sm leading-tight">{spell.name}</div>
+              <div className="cc-spellcard__text hidden sm:block mt-0.5 text-xs leading-snug line-clamp-2">{spell.text}</div>
               {reason && myTurn && (
-                <div className="mt-1 text-[10px] sm:text-[11px] font-semibold text-white/90">{reason}</div>
+                <div className="cc-spellcard__why mt-1 text-[11px] sm:text-xs font-bold">{reason}</div>
               )}
             </button>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 };
 

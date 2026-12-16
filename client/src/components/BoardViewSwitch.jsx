@@ -61,16 +61,13 @@ export const BoardViewToggle = ({ view, onChange }) => {
         disabled={disabled}
         aria-pressed={active}
         title={disabled ? 'This device cannot show 3D' : `Show the board in ${label}`}
-        className={`px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-          active ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'
-        }`}
       >
         {label}
       </button>
     );
   };
   return (
-    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden flex-shrink-0" role="group" aria-label="Board view">
+    <div className="cc-seg" role="group" aria-label="Board view">
       {option('2d', '2D')}
       {option('3d', '3D')}
     </div>
