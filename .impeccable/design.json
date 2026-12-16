@@ -1,0 +1,598 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T23:34:45+00:00",
+  "title": "Design System: Cube Connect",
+  "extensions": {
+    "colorMeta": {
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "oklch(13.9% 0.011 65.0)",
+        "tonalRamp": [
+          "#0d0b09",
+          "#262321",
+          "#433f3b",
+          "#625d58",
+          "#827c77",
+          "#a29d99",
+          "#c7c3bf",
+          "#f1eeeb"
+        ],
+        "cssVar": "--cc-night"
+      },
+      "walnut": {
+        "role": "neutral",
+        "displayName": "Walnut",
+        "canonical": "oklch(20.2% 0.022 59.7)",
+        "tonalRamp": [
+          "#0f0a07",
+          "#29231d",
+          "#473e37",
+          "#675b52",
+          "#877b71",
+          "#a79c94",
+          "#ccc2bb",
+          "#f4ede7"
+        ],
+        "cssVar": "--cc-walnut"
+      },
+      "leather": {
+        "role": "neutral",
+        "displayName": "Leather",
+        "canonical": "oklch(22.7% 0.028 58.4)",
+        "tonalRamp": [
+          "#100a06",
+          "#2b221c",
+          "#493d35",
+          "#695a50",
+          "#8a7a6e",
+          "#aa9b91",
+          "#cec2b9",
+          "#f6ece6"
+        ],
+        "cssVar": "--cc-leather"
+      },
+      "leather-deep": {
+        "role": "neutral",
+        "displayName": "Deep Leather",
+        "canonical": "oklch(17.7% 0.018 58.3)",
+        "tonalRamp": [
+          "#0e0a08",
+          "#28231f",
+          "#463e39",
+          "#655c55",
+          "#857b73",
+          "#a69c96",
+          "#cac2bd",
+          "#f3ede9"
+        ],
+        "cssVar": "--cc-leather-deep"
+      },
+      "gold": {
+        "role": "primary",
+        "displayName": "Candle Gold",
+        "canonical": "oklch(80.1% 0.121 83.8)",
+        "tonalRamp": [
+          "#170700",
+          "#351f00",
+          "#573a00",
+          "#7b5600",
+          "#9e7615",
+          "#bb9953",
+          "#ddc088",
+          "#ffecc2"
+        ],
+        "cssVar": "--cc-gold"
+      },
+      "gold-bright": {
+        "role": "primary",
+        "displayName": "Bright Gold",
+        "canonical": "oklch(89.3% 0.101 89.6)",
+        "tonalRamp": [
+          "#130900",
+          "#302200",
+          "#503d00",
+          "#725a0f",
+          "#947a32",
+          "#b29c61",
+          "#d5c393",
+          "#fceec9"
+        ],
+        "cssVar": "--cc-gold-bright"
+      },
+      "gold-dim": {
+        "role": "primary",
+        "displayName": "Tarnished Gold",
+        "canonical": "oklch(54.7% 0.087 78.5)",
+        "tonalRamp": [
+          "#150800",
+          "#322000",
+          "#533b0f",
+          "#765824",
+          "#987741",
+          "#b69a6c",
+          "#d9c09b",
+          "#feeccf"
+        ],
+        "cssVar": "--cc-gold-dim"
+      },
+      "seal-gold": {
+        "role": "primary",
+        "displayName": "Seal Gold",
+        "canonical": "oklch(78.1% 0.117 81.8)",
+        "tonalRamp": [
+          "#170700",
+          "#351f00",
+          "#573900",
+          "#7b5600",
+          "#9e761f",
+          "#bc9957",
+          "#ddc08b",
+          "#ffecc4"
+        ]
+      },
+      "ink-on-gold": {
+        "role": "neutral",
+        "displayName": "Ink on Gold",
+        "canonical": "oklch(23.5% 0.042 68.2)",
+        "tonalRamp": [
+          "#110903",
+          "#2d2216",
+          "#4b3d2d",
+          "#6c5a46",
+          "#8d7964",
+          "#ad9b88",
+          "#d0c1b2",
+          "#f8ece0"
+        ]
+      },
+      "frame-brown": {
+        "role": "neutral",
+        "displayName": "Frame Brown",
+        "canonical": "oklch(40.8% 0.062 76.3)",
+        "tonalRamp": [
+          "#120900",
+          "#2f210c",
+          "#4e3c22",
+          "#705938",
+          "#927955",
+          "#b19b7c",
+          "#d4c1a7",
+          "#fbecd8"
+        ]
+      },
+      "bone": {
+        "role": "neutral",
+        "displayName": "Bone",
+        "canonical": "oklch(91.8% 0.038 86.9)",
+        "tonalRamp": [
+          "#0f0b04",
+          "#292316",
+          "#463f2e",
+          "#665d47",
+          "#877c65",
+          "#a79e89",
+          "#cbc3b2",
+          "#f4eee1"
+        ],
+        "cssVar": "--cc-bone"
+      },
+      "bone-soft": {
+        "role": "neutral",
+        "displayName": "Soft Bone",
+        "canonical": "oklch(79.0% 0.054 87.9)",
+        "tonalRamp": [
+          "#100a01",
+          "#2b2310",
+          "#493f25",
+          "#695c3d",
+          "#8a7c5a",
+          "#aa9d80",
+          "#cec3aa",
+          "#f6eedb"
+        ],
+        "cssVar": "--cc-bone-soft"
+      },
+      "ember": {
+        "role": "signal",
+        "displayName": "Ember",
+        "canonical": "oklch(65.5% 0.162 40.5)",
+        "tonalRamp": [
+          "#230000",
+          "#490700",
+          "#721f00",
+          "#9e3703",
+          "#c6572b",
+          "#e2805d",
+          "#ffad8f",
+          "#ffddc6"
+        ],
+        "cssVar": "--cc-ember"
+      },
+      "blood": {
+        "role": "signal",
+        "displayName": "Blood",
+        "canonical": "oklch(24.8% 0.064 30.9)",
+        "tonalRamp": [
+          "#160604",
+          "#351c18",
+          "#573630",
+          "#7b514a",
+          "#9e7067",
+          "#bc938b",
+          "#debbb4",
+          "#ffe7e2"
+        ]
+      },
+      "warn-amber": {
+        "role": "signal",
+        "displayName": "Warn Amber",
+        "canonical": "oklch(80.2% 0.117 68.4)",
+        "tonalRamp": [
+          "#1a0500",
+          "#3a1b00",
+          "#5e3500",
+          "#845000",
+          "#a86f28",
+          "#c5935b",
+          "#e6bb8e",
+          "#ffe8c6"
+        ]
+      },
+      "player-blue": {
+        "role": "player",
+        "displayName": "Player Blue",
+        "canonical": "oklch(62.3% 0.188 259.8)",
+        "tonalRamp": [
+          "#000431",
+          "#001d5c",
+          "#03398a",
+          "#1757bc",
+          "#3678e5",
+          "#649dfc",
+          "#94c5ff",
+          "#caf0ff"
+        ]
+      },
+      "player-red": {
+        "role": "player",
+        "displayName": "Player Red",
+        "canonical": "oklch(63.7% 0.208 25.3)",
+        "tonalRamp": [
+          "#290000",
+          "#530000",
+          "#800008",
+          "#b00c1c",
+          "#da393b",
+          "#f56e67",
+          "#ff9f96",
+          "#ffd4cc"
+        ]
+      },
+      "player-green": {
+        "role": "player",
+        "displayName": "Player Green",
+        "canonical": "oklch(72.3% 0.192 149.6)",
+        "tonalRamp": [
+          "#001400",
+          "#003200",
+          "#005303",
+          "#007619",
+          "#009939",
+          "#49b867",
+          "#86db98",
+          "#c2ffcd"
+        ]
+      },
+      "player-amber": {
+        "role": "player",
+        "displayName": "Player Amber",
+        "canonical": "oklch(76.9% 0.165 70.1)",
+        "tonalRamp": [
+          "#1e0100",
+          "#411500",
+          "#682e00",
+          "#914800",
+          "#b66800",
+          "#d28e31",
+          "#f1b874",
+          "#ffe6b4"
+        ]
+      },
+      "player-purple": {
+        "role": "player",
+        "displayName": "Player Purple",
+        "canonical": "oklch(60.6% 0.219 292.7)",
+        "tonalRamp": [
+          "#110033",
+          "#2b045f",
+          "#471f8e",
+          "#6739c1",
+          "#865aeb",
+          "#a485ff",
+          "#c7b2ff",
+          "#f0e2ff"
+        ]
+      },
+      "player-pink": {
+        "role": "player",
+        "displayName": "Player Pink",
+        "canonical": "oklch(65.6% 0.212 354.3)",
+        "tonalRamp": [
+          "#26000e",
+          "#4e0028",
+          "#790045",
+          "#a70964",
+          "#d13785",
+          "#ed6ba5",
+          "#ff9dca",
+          "#ffd2f3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The Cube Connect title only, metallic gold gradient fill."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Setup panel titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Plaque labels and choice tiles."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Room-code input."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Input text."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Notes and helper lines."
+      },
+      "tagline": {
+        "displayName": "Tagline",
+        "purpose": "The italic line under the crest."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels and note titles."
+      }
+    },
+    "shadows": [
+      {
+        "name": "plaque-rest",
+        "value": "0 12px 26px -10px rgba(0,0,0,0.9)",
+        "purpose": "Leather plaque resting on the table."
+      },
+      {
+        "name": "seal-rest",
+        "value": "0 14px 30px -10px rgba(0,0,0,0.95)",
+        "purpose": "Seal plaque."
+      },
+      {
+        "name": "panel-rest",
+        "value": "0 30px 60px -20px rgba(0,0,0,0.95)",
+        "purpose": "Setup panels."
+      },
+      {
+        "name": "plaque-frame",
+        "value": "inset 0 0 0 3px #170f09, inset 0 0 0 4px rgba(227,183,91,0.55)",
+        "purpose": "Inner gold hairline of a plaque."
+      },
+      {
+        "name": "panel-frame",
+        "value": "inset 0 0 0 5px #120b06, inset 0 0 0 6px rgba(227,183,91,0.45)",
+        "purpose": "Inner gold hairline of a panel."
+      },
+      {
+        "name": "well",
+        "value": "inset 0 2px 6px rgba(0,0,0,0.6)",
+        "purpose": "Recessed inputs."
+      },
+      {
+        "name": "focus-ring-input",
+        "value": "0 0 0 3px rgba(227,183,91,0.25)",
+        "purpose": "Input focus halo, with a Candle Gold border."
+      },
+      {
+        "name": "emblem",
+        "value": "drop-shadow(0 18px 22px rgba(0,0,0,0.75))",
+        "purpose": "Emblem cube above the table."
+      }
+    ],
+    "motion": [
+      {
+        "name": "surface",
+        "value": "cc-surface 900ms cubic-bezier(0.16, 1, 0.3, 1); from opacity 0, translateY(12px), blur(6px); stagger 70ms",
+        "purpose": "The one entrance."
+      },
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entrance and plaque lift."
+      },
+      {
+        "name": "control",
+        "value": "160-180ms ease-out",
+        "purpose": "Hover and focus on controls."
+      },
+      {
+        "name": "press",
+        "value": "60ms",
+        "purpose": "Plaque active press."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce removes .cc-enter animation and control transitions",
+        "purpose": "Accessibility."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "xs",
+        "value": "400px"
+      },
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ],
+    "textures": [
+      {
+        "name": "grain",
+        "value": "SVG feTurbulence fractalNoise, baseFrequency .9, 2 octaves, alpha .55, 160px tile (--cc-grain)",
+        "purpose": "Film grain on the table, plaques and panels."
+      }
+    ],
+    "ornaments": [
+      {
+        "name": "stud",
+        "value": "7px gold diamond, 12px from each plaque end, 2px leather ring"
+      },
+      {
+        "name": "gem",
+        "value": "8px gold diamond in a hairline rule, 3px night gap, 1px tarnished ring"
+      }
+    ],
+    "scope": "Title screen and pre-game setup (.cc-* in client/src/index.css). Lobby and game screens are outside this world for now.",
+    "cssRootVars": ":root{--cc-night:#0c0805;--cc-leather:#26190f;--cc-leather-deep:#170f09;--cc-gold:#e3b75b;--cc-gold-bright:#f6d98c;--cc-gold-dim:#8c6a30;--cc-bone:#efe3c8;--cc-bone-soft:#c9b993;--cc-ember:#e0683a}"
+  },
+  "components": [
+    {
+      "name": "Leather Plaque",
+      "kind": "button",
+      "refersTo": "plaque",
+      "description": "The house button: framed dark leather with gold diamond studs.",
+      "html": "<div class=\"ds-table\"><button class=\"ds-plaque\">Play Locally</button></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-plaque{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:352px;min-height:60px;padding:12px 36px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:1.0625rem;letter-spacing:.06em;line-height:1.15;color:#efe3c8;background:linear-gradient(180deg,#33231a 0%,#26190f 45%,#170f09 100%);border:1px solid #5d4520;border-radius:6px;box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px rgba(227,183,91,.55),0 12px 26px -10px rgba(0,0,0,.9);cursor:pointer;transition:color 180ms ease-out,box-shadow 180ms ease-out,transform 180ms cubic-bezier(.16,1,.3,1)}.ds-plaque::before,.ds-plaque::after{content:'';position:absolute;top:50%;width:7px;height:7px;background:#e3b75b;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 2px #170f09;opacity:.85}.ds-plaque::before{left:12px}.ds-plaque::after{right:12px}.ds-plaque:hover{color:#fff8e6;transform:translateY(-1px);box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px #e3b75b,0 12px 26px -10px rgba(0,0,0,.9)}.ds-plaque:active{transform:translateY(1px)}.ds-plaque:focus-visible{outline:2px solid #f6d98c;outline-offset:3px}"
+    },
+    {
+      "name": "Seal Plaque",
+      "kind": "button",
+      "refersTo": "plaque-seal",
+      "description": "The one primary action per screen, solid gold.",
+      "html": "<div class=\"ds-table\"><button class=\"ds-plaque ds-plaque--seal\">Create Online Room</button></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-plaque{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:352px;min-height:60px;padding:12px 36px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:1.0625rem;letter-spacing:.06em;line-height:1.15;color:#efe3c8;background:linear-gradient(180deg,#33231a 0%,#26190f 45%,#170f09 100%);border:1px solid #5d4520;border-radius:6px;box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px rgba(227,183,91,.55),0 12px 26px -10px rgba(0,0,0,.9);cursor:pointer;transition:color 180ms ease-out,box-shadow 180ms ease-out,transform 180ms cubic-bezier(.16,1,.3,1)}.ds-plaque::before,.ds-plaque::after{content:'';position:absolute;top:50%;width:7px;height:7px;background:#e3b75b;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 2px #170f09;opacity:.85}.ds-plaque::before{left:12px}.ds-plaque::after{right:12px}.ds-plaque:hover{color:#fff8e6;transform:translateY(-1px);box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px #e3b75b,0 12px 26px -10px rgba(0,0,0,.9)}.ds-plaque:active{transform:translateY(1px)}.ds-plaque:focus-visible{outline:2px solid #f6d98c;outline-offset:3px}.ds-plaque--seal{min-height:66px;font-size:1.1875rem;color:#2b1a06;background:linear-gradient(180deg,#f3d488 0%,#ddb05a 48%,#c29239 100%);border-color:#6b4a16;text-shadow:0 1px 0 rgba(255,244,210,.55);box-shadow:inset 0 1px 0 rgba(255,246,215,.7),inset 0 0 0 3px rgba(255,236,180,.22),inset 0 0 0 4px rgba(60,36,8,.55),0 14px 30px -10px rgba(0,0,0,.95)}.ds-plaque--seal::before,.ds-plaque--seal::after{background:#5a3b0d;box-shadow:0 0 0 2px rgba(255,236,180,.5)}.ds-plaque--seal:hover{color:#1d1003;filter:brightness(1.06);box-shadow:inset 0 1px 0 rgba(255,246,215,.7),inset 0 0 0 3px rgba(255,236,180,.22),inset 0 0 0 4px rgba(60,36,8,.8),0 14px 30px -10px rgba(0,0,0,.95)}"
+    },
+    {
+      "name": "Quiet Plaque",
+      "kind": "button",
+      "refersTo": "plaque-quiet",
+      "description": "Secondary utility such as How to play.",
+      "html": "<div class=\"ds-table\"><button class=\"ds-quiet\">How to play</button></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-quiet{min-height:44px;padding:8px 28px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.875rem;letter-spacing:.06em;color:#e3b75b;background:rgba(14,9,5,.92);border:1px solid transparent;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(227,183,91,.35),0 8px 18px -8px rgba(0,0,0,.9);cursor:pointer;transition:color 180ms ease-out,box-shadow 180ms ease-out}.ds-quiet:hover{color:#f6d98c;box-shadow:inset 0 0 0 1px #e3b75b}.ds-quiet:active{transform:translateY(1px)}.ds-quiet:focus-visible{outline:2px solid #f6d98c;outline-offset:3px}"
+    },
+    {
+      "name": "Rejoin Plaque",
+      "kind": "button",
+      "refersTo": "plaque",
+      "description": "Leather plaque with the ember dot, shown when a saved room exists.",
+      "html": "<div class=\"ds-table\"><button class=\"ds-plaque\"><span class=\"ds-ember\"></span>Rejoin Room ABC123</button></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-plaque{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:352px;min-height:60px;padding:12px 36px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:1.0625rem;letter-spacing:.06em;line-height:1.15;color:#efe3c8;background:linear-gradient(180deg,#33231a 0%,#26190f 45%,#170f09 100%);border:1px solid #5d4520;border-radius:6px;box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px rgba(227,183,91,.55),0 12px 26px -10px rgba(0,0,0,.9);cursor:pointer;transition:color 180ms ease-out,box-shadow 180ms ease-out,transform 180ms cubic-bezier(.16,1,.3,1)}.ds-plaque::before,.ds-plaque::after{content:'';position:absolute;top:50%;width:7px;height:7px;background:#e3b75b;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 2px #170f09;opacity:.85}.ds-plaque::before{left:12px}.ds-plaque::after{right:12px}.ds-plaque:hover{color:#fff8e6;transform:translateY(-1px);box-shadow:inset 0 0 0 3px #170f09,inset 0 0 0 4px #e3b75b,0 12px 26px -10px rgba(0,0,0,.9)}.ds-plaque:active{transform:translateY(1px)}.ds-plaque:focus-visible{outline:2px solid #f6d98c;outline-offset:3px}.ds-ember{width:8px;height:8px;border-radius:50%;background:#e0683a;box-shadow:0 0 10px 2px rgba(224,104,58,.6);flex-shrink:0}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Recessed well with a gold Cinzel label and optional hint.",
+      "html": "<div class=\"ds-table\"><label class=\"ds-field\"><span class=\"ds-label\">Your nickname <span class=\"ds-hint\">optional</span></span><input class=\"ds-input\" placeholder=\"Enter a nickname\"></label></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-field{display:block;width:100%;max-width:352px}.ds-label{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.8125rem;letter-spacing:.1em;color:#e3b75b}.ds-hint{margin-left:auto;font-family:Alegreya,Georgia,serif;font-weight:500;font-size:.875rem;letter-spacing:0;color:#c9b993}.ds-input{box-sizing:border-box;width:100%;padding:12px 14px;font-family:Alegreya,Georgia,serif;font-size:1.0625rem;color:#efe3c8;background:#0e0905;border:1px solid #5a4421;border-radius:6px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6);caret-color:#e3b75b;transition:border-color 160ms ease-out,box-shadow 160ms ease-out}.ds-input::placeholder{color:#8f7f5f}.ds-input:hover{border-color:#8c6a30}.ds-input:focus,.ds-input:focus-visible{outline:none;border-color:#e3b75b;box-shadow:inset 0 2px 6px rgba(0,0,0,.6),0 0 0 3px rgba(227,183,91,.25)}"
+    },
+    {
+      "name": "Room Code Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Centred Cinzel caps for the 6-character code.",
+      "html": "<div class=\"ds-table\"><input class=\"ds-code\" value=\"ABC123\" maxlength=\"6\"></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-code{box-sizing:border-box;width:100%;max-width:352px;padding:12px 14px 12px 1.2em;text-align:center;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:1.75rem;letter-spacing:.35em;text-transform:uppercase;color:#efe3c8;background:#0e0905;border:1px solid #5a4421;border-radius:6px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}.ds-code:hover{border-color:#8c6a30}.ds-code:focus-visible{outline:none;border-color:#e3b75b;box-shadow:inset 0 2px 6px rgba(0,0,0,.6),0 0 0 3px rgba(227,183,91,.25)}"
+    },
+    {
+      "name": "Choice Group",
+      "kind": "chip",
+      "refersTo": "choice",
+      "description": "Segmented single-choice row; selected tile takes the seal gold.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-choices\" role=\"radiogroup\"><button class=\"ds-choice\" role=\"radio\" aria-checked=\"false\">4 in a row</button><button class=\"ds-choice\" role=\"radio\" aria-checked=\"true\">5 in a row</button><button class=\"ds-choice\" role=\"radio\" aria-checked=\"false\">6 in a row</button></div></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:400px}.ds-choice{min-height:46px;padding:8px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.9375rem;letter-spacing:.04em;color:#c9b993;background:#120c07;border:1px solid #4a3819;border-radius:6px;white-space:nowrap;cursor:pointer;transition:color 160ms ease-out,border-color 160ms ease-out}.ds-choice:hover{color:#efe3c8;border-color:#8c6a30}.ds-choice:active{transform:translateY(1px)}.ds-choice[aria-checked=true]{color:#2b1a06;background:linear-gradient(180deg,#f1d28a,#c99a42);border-color:#6b4a16;box-shadow:inset 0 0 0 1px rgba(255,240,200,.4)}.ds-choice:focus-visible{outline:2px solid #f6d98c;outline-offset:2px}"
+    },
+    {
+      "name": "Setup Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Framed leather panel holding each setup screen, with back control, gold title and gem rule.",
+      "html": "<div class=\"ds-table\"><section class=\"ds-panel\"><button class=\"ds-back\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/></svg>Back</button><h1 class=\"ds-title\">Join Room</h1><div class=\"ds-rule\"><span class=\"ds-gem\"></span></div><p class=\"ds-note\">Ask the host for the 6-character room code.</p></section></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-panel{box-sizing:border-box;width:100%;max-width:448px;padding:36px 36px 32px;color:#efe3c8;background:linear-gradient(180deg,#24180f 0%,#150e08 100%);border:1px solid #5d4520;border-radius:10px;box-shadow:inset 0 0 0 5px #120b06,inset 0 0 0 6px rgba(227,183,91,.45),0 30px 60px -20px rgba(0,0,0,.95)}.ds-back{display:inline-flex;align-items:center;gap:6px;padding:6px 8px;margin:-6px 0 12px -8px;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:.8125rem;letter-spacing:.08em;color:#c9b993;background:none;border:0;border-radius:4px;cursor:pointer;transition:color 160ms ease-out}.ds-back:hover{color:#f6d98c}.ds-back:active{transform:translateY(1px)}.ds-back:focus-visible{outline:2px solid #f6d98c;outline-offset:2px}.ds-title{margin:0;font-family:Cinzel,Georgia,serif;font-weight:900;font-size:2.1rem;letter-spacing:.04em;text-align:center;color:#e3b75b}.ds-rule{display:flex;align-items:center;gap:12px;width:70%;margin:16px auto 0}.ds-rule::before,.ds-rule::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#8c6a30)}.ds-rule::after{background:linear-gradient(90deg,#8c6a30,transparent)}.ds-gem{width:8px;height:8px;transform:rotate(45deg);background:#e3b75b;box-shadow:0 0 0 3px #0c0805,0 0 0 4px #8c6a30}.ds-note{margin:24px 0 0;font-family:Alegreya,Georgia,serif;font-size:.9375rem;line-height:1.45;color:#c9b993;text-align:center}"
+    },
+    {
+      "name": "Crest",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "Metallic gold Cinzel title over the gem rule (emblem image omitted in the snippet).",
+      "html": "<div class=\"ds-table\"><h1 class=\"ds-crest\">Cube Connect</h1><div class=\"ds-rule\"><span class=\"ds-gem\"></span></div><p class=\"ds-tag\">Get four in a row, but every cube has to stay connected. For 2–6 friends.</p></div>",
+      "css": ".ds-table{padding:32px;background:radial-gradient(130% 85% at 50% 30%,#2b1d11 0%,#1e140c 40%,#0c0805 100%);display:flex;flex-direction:column;align-items:center;gap:14px}.ds-crest{margin:0;font-family:Cinzel,Georgia,serif;font-weight:900;font-size:3.5rem;line-height:1;letter-spacing:.04em;text-align:center;color:#e3b75b;background:linear-gradient(180deg,#fff3cf 0%,#f3cf7a 34%,#b9862c 58%,#e6be66 76%,#8d6420 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 1px #2a1a07) drop-shadow(0 10px 18px rgba(0,0,0,.7))}.ds-rule{display:flex;align-items:center;gap:12px;width:260px}.ds-rule::before,.ds-rule::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#8c6a30)}.ds-rule::after{background:linear-gradient(90deg,#8c6a30,transparent)}.ds-gem{width:8px;height:8px;transform:rotate(45deg);background:#e3b75b;box-shadow:0 0 0 3px #0c0805,0 0 0 4px #8c6a30}.ds-tag{margin:0;font-family:Alegreya,Georgia,serif;font-style:italic;font-size:1.125rem;color:#c9b993}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Candlelit Game Table",
+    "overview": "The category standard played straight: a dark fantasy title screen at night, the game already set on a walnut table, the board receding in perspective behind a gold inscriptional title. Everything the player touches is a dark leather plaque framed in a double gold hairline, riveted with diamond studs; the one action that matters most is a solid gold seal. Light comes from a warm pool on the table and dies into a near-black vignette at the edges, so the eye lands on the crest and the column of plaques.\n\nThe world borrows from the emblem cube (compass rose, dragon, shield, polyhedral die): metal, leather, parchment-bone, and the six player colours as cubes dimmed by the dark. It refuses the candy mobile-game kit (glossy bubble buttons, rounded display faces, saturated gradients) and the flat white-card web form. Party energy comes from the game on the table and the copy, not from bright chrome.\n\nThis world currently covers the title screen and pre-game setup (menu, Play Locally, Create Online Room, Join Room). The lobby and in-game screens still use the older slate and white Tailwind look and sit outside this system until they are brought onto the table.",
+    "keyCharacteristics": [
+      "Near-black walnut ground with fine film grain and a warm radial pool of candlelight.",
+      "Gold metallic Cinzel capitals for display; bone-white Alegreya for reading.",
+      "Framed leather plaques with gold diamond studs; one gold seal per screen.",
+      "The 20×20 board in perspective behind the content, carrying a real connected game.",
+      "One entrance motion: elements surface out of the dark, staggered."
+    ],
+    "rules": [
+      {
+        "name": "The One Light Rule",
+        "body": "Gold is the only luminous colour. Nothing else glows except the ember dot; the player colours are dimmed by the dark, never neon.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Seal Rule",
+        "body": "Each screen has at most one gold seal plaque, and it is the primary action. Every other action is leather or quiet.",
+        "section": "colors"
+      },
+      {
+        "name": "The Inscription Rule",
+        "body": "Cinzel is for words that act as signs or controls; anything read as a sentence is Alegreya.",
+        "section": "typography"
+      },
+      {
+        "name": "The Cut Frame Rule",
+        "body": "Gold frames are inset rings inside a 1px brown border, never outer glows or offset outlines.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** set every pre-game screen on the table (`TableScreen`) so the walnut ground, grain, vignette and board come with it.",
+      "**Do** use exactly one seal plaque per screen, for the primary action.",
+      "**Do** frame interactive surfaces with the double frame: 1px Frame Brown (#5d4520) border plus an inset gold hairline.",
+      "**Do** keep display and control text in Cinzel and sentences in Alegreya.",
+      "**Do** show the board with a legal, orthogonally connected game; the backdrop is the rules made visible.",
+      "**Do** keep the six player colours exactly as defined, and pair them with names or positions where telling players apart matters.",
+      "**Do** respect reduced motion by dropping the entrance and transitions."
+    ],
+    "donts": [
+      "**Don't** add a second luminous colour or neon glows; gold is the only light (the ember dot is the single exception, for a live saved room).",
+      "**Don't** use glossy candy buttons, rounded bubbly display faces, or bright gradient backgrounds.",
+      "**Don't** put flat white cards or slate Tailwind panels inside the table world.",
+      "**Don't** draw gold frames as outer glows or offset shadows; frames are inset.",
+      "**Don't** redraw or restyle the emblem cube; use the existing art.",
+      "**Don't** stack more than one entrance animation or add looping ambient motion to the menu."
+    ]
+  }
+}
