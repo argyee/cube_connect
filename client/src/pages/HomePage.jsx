@@ -4,7 +4,9 @@ import { useGame } from '../context/useGame';
 import { WIN_CONDITIONS, MIN_PLAYERS, MAX_PLAYERS, RECOMMENDED_CUBES } from '../utils/constants';
 import PlayerSetup from '../components/PlayerSetup';
 import HowToPlay, { shouldShowRulesOnFirstVisit } from '../components/HowToPlay';
-import { Users, Box, HelpCircle } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
+import BrandLogo from '../components/BrandLogo';
+import { TableScreen, SetupPanel, ChoiceGroup } from '../components/TableScreen';
 import { loadRoomSession, clearRoomSession } from '../utils/sessionStorage';
 import logger from '../utils/logger';
 import { toast } from 'react-toastify';
@@ -200,270 +202,196 @@ const HomePage = () => {
   }
 
   if (mode === 'menu') {
+    const plaques = [
+      { key: 'create', label: 'Create Online Room', seal: true, onClick: () => setMode('online-setup') },
+      { key: 'local', label: 'Play Locally', onClick: () => setMode('local-setup') },
+      { key: 'join', label: 'Join Room', onClick: () => setMode('join-setup') }
+    ];
+
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-4" role="main">
-        <div className="bg-white rounded-lg shadow-2xl p-8 max-w-md w-full">
-          <div className="flex justify-center -mb-4">
-            <img src="/favicon.png" alt="Cube Connect" className="w-40 h-40" />
-          </div>
-          <h1 className="text-3xl font-bold text-center mb-2 text-slate-800">
-            Cube Connect
-          </h1>
-          <p className="text-slate-600 mb-6 text-center text-sm">
-            A strategic game for 2-6 players.
+      <TableScreen>
+        <div className="w-full max-w-3xl flex flex-col items-center">
+          <BrandLogo />
+          <p className="cc-tagline cc-enter text-center max-w-md" style={{ '--i': 3 }}>
+            Get four in a row, but every cube has to stay connected. For 2–6 friends.
           </p>
 
-          <div className="space-y-3 mb-6">
-            <button
-              onClick={() => setMode('local-setup')}
-              className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-blue-500 hover:bg-blue-700 text-white border-2 border-blue-700 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-              aria-label="Play a game locally on this device"
-            >
-              Play Locally
-            </button>
-            <button
-              onClick={() => setMode('online-setup')}
-              className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-green-500 hover:bg-green-700 text-white border-2 border-green-700 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-              aria-label="Create a multiplayer online room"
-            >
-              Create Online Room
-            </button>
-            <button
-              onClick={() => setMode('join-setup')}
-              className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-purple-500 hover:bg-purple-700 text-white border-2 border-purple-700 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-              aria-label="Join an existing multiplayer online room"
-            >
-              Join Room
-            </button>
+          <nav className="mt-8 w-full max-w-[22rem] flex flex-col gap-3.5" aria-label="Main menu">
             {savedRoomSession && (
               <button
+                type="button"
                 onClick={handleRejoinRoom}
                 disabled={isConnecting}
-                className="w-full font-bold text-lg py-4 px-7 rounded-xl bg-amber-400 hover:bg-amber-500 text-white border-2 border-amber-500 shadow-lg focus:outline-none focus:ring-4 focus:ring-yellow-300 focus:ring-offset-2 transition-all"
-                aria-label={`Rejoin previously played room ${savedRoomSession.roomCode}`}
+                aria-busy={isConnecting}
+                className="cc-plaque cc-enter"
+                style={{ '--i': 3 }}
               >
-                {isConnecting ? 'Rejoining...' : `Rejoin Last Room (${savedRoomSession.roomCode})`}
+                <span className="cc-rejoin__ember" aria-hidden="true" />
+                {isConnecting ? 'Rejoining…' : `Rejoin Last Room (${savedRoomSession.roomCode})`}
               </button>
             )}
-          </div>
+            {plaques.map(({ key, label, seal, onClick }, i) => (
+              <button
+                key={key}
+                type="button"
+                onClick={onClick}
+                className={`cc-plaque ${seal ? 'cc-plaque--seal' : ''} cc-enter`}
+                style={{ '--i': i + 4 }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
 
-          <button
-            onClick={() => setShowRules(true)}
-            className="w-full flex items-center justify-center gap-2 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-colors"
-          >
-            <HelpCircle size={16} aria-hidden="true" />
-            How to play
-          </button>
+          <div className="mt-6 cc-enter" style={{ '--i': 7 }}>
+            <button type="button" onClick={() => setShowRules(true)} className="cc-plaque cc-plaque--quiet">
+              <BookOpen size={16} strokeWidth={2.25} aria-hidden="true" />
+              How to play
+            </button>
+          </div>
         </div>
         {showRules && <HowToPlay onClose={() => setShowRules(false)} />}
-      </div>
+      </TableScreen>
     );
   }
 
   if (mode === 'online-setup') {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-4" role="main">
-        <div className="bg-white rounded-lg shadow-2xl p-6 sm:p-8 max-w-md w-full">
-          <button
-            onClick={() => setMode('menu')}
-            className="text-slate-600 hover:text-slate-800 mb-4 flex items-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 rounded"
-            aria-label="Go back to menu"
-          >
-            ← Back
-          </button>
+      <TableScreen>
+        <SetupPanel title="Create Online Room" onBack={() => setMode('menu')} width="max-w-md sm:max-w-lg">
+          {connectionError && <div className="cc-error" role="alert">{connectionError}</div>}
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-center mb-6 text-slate-800">
-            Create Online Room
-          </h1>
-
-          {connectionError && (
-            <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">
-              {connectionError}
-            </div>
-          )}
-
-          {/* Player Nickname */}
-          <div className="mb-6">
-            <label htmlFor="nickname-input" className="block text-sm font-medium text-slate-700 mb-2">
-              Your Nickname (Optional)
+          <div className="cc-field">
+            <label htmlFor="nickname-input" className="cc-label">
+              Your nickname <span className="cc-hint">optional</span>
             </label>
             <input
               id="nickname-input"
               type="text"
               value={playerName}
               onChange={(e) => setPlayerName(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              className="cc-input"
               placeholder="Enter your nickname"
               maxLength={20}
-              aria-label="Your nickname"
+              autoComplete="nickname"
             />
           </div>
 
-          {/* Max Players Selector */}
-          <div className="mb-6">
-            <div className="flex items-center gap-2 mb-3">
-              <Users size={20} className="text-slate-600" />
-              <label className="block text-sm font-medium text-slate-700">
-                Maximum Players
-              </label>
-            </div>
-            <div className="grid grid-cols-5 gap-2">
-              {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i).map((count) => (
-                <button
-                  key={count}
-                  onClick={() => handleMaxPlayersChange(count)}
-                  className={`py-2 px-3 rounded-lg font-semibold transition-all text-sm ${
-                    maxPlayers === count
-                      ? 'bg-green-600 text-white ring-2 ring-green-600 ring-offset-2'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {count}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ChoiceGroup
+            label="Maximum players"
+            options={Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => ({ value: MIN_PLAYERS + i, label: MIN_PLAYERS + i }))}
+            value={maxPlayers}
+            onChange={handleMaxPlayersChange}
+          />
 
-          {/* Cubes Per Player */}
-          <div className="mb-6">
-            <div className="flex items-center gap-2 mb-3">
-              <Box size={20} className="text-slate-600" />
-              <label className="block text-sm font-medium text-slate-700">
-                Cubes Per Player: {cubesPerPlayer}
-              </label>
-              <span className="text-xs text-slate-500 ml-auto">
-                (Recommended: {RECOMMENDED_CUBES[maxPlayers]})
-              </span>
-            </div>
+          <div className="cc-field">
+            <label htmlFor="cubes-input" className="cc-label">
+              Cubes per player: {cubesPerPlayer}
+              <span className="cc-hint">recommended {RECOMMENDED_CUBES[maxPlayers]}</span>
+            </label>
             <input
+              id="cubes-input"
               type="range"
               min={8}
               max={20}
               value={cubesPerPlayer}
               onChange={(e) => setCubesPerPlayer(parseInt(e.target.value))}
-              className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-green-600"
+              className="cc-range"
+              style={{ '--fill': `${((cubesPerPlayer - 8) / 12) * 100}%` }}
             />
-            <div className="flex justify-between text-xs text-slate-500 mt-1">
-              <span>8</span>
-              <span>20</span>
-            </div>
+            <div className="cc-range-ends" aria-hidden="true"><span>8</span><span>20</span></div>
           </div>
 
-          {/* Win Condition */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-slate-700 mb-3">
-              Win Condition (in a row)
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {[WIN_CONDITIONS.MIN, 5, WIN_CONDITIONS.MAX].map((condition) => (
-                <button
-                  key={condition}
-                  onClick={() => setWinCondition(condition)}
-                  className={`py-3 px-4 rounded-lg font-semibold transition-all ${
-                    winCondition === condition
-                      ? 'bg-green-600 text-white ring-2 ring-green-600 ring-offset-2'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {condition} in a row
-                </button>
-              ))}
-            </div>
+          <ChoiceGroup
+            label="Win condition"
+            options={[WIN_CONDITIONS.MIN, 5, WIN_CONDITIONS.MAX].map((c) => ({ value: c, label: `${c} in a row` }))}
+            value={winCondition}
+            onChange={setWinCondition}
+          />
+
+          <div className="mt-7">
+            <button
+              type="button"
+              onClick={handleCreateRoom}
+              disabled={isConnecting}
+              aria-busy={isConnecting}
+              className="cc-plaque cc-plaque--seal"
+            >
+              {isConnecting ? 'Connecting…' : 'Create Room'}
+            </button>
           </div>
 
-          <button
-            onClick={handleCreateRoom}
-            disabled={isConnecting}
-            className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-lg transition-colors shadow-lg"
-          >
-            {isConnecting ? 'Connecting...' : 'Create Room'}
-          </button>
-
-          <div className="mt-4 p-4 bg-slate-50 rounded-lg text-xs text-slate-600">
-            <p className="font-semibold mb-2">How it works:</p>
-            <ul className="list-disc list-inside space-y-1">
+          <div className="cc-note">
+            <p className="cc-note__title">How it works</p>
+            <ol className="list-decimal pl-5 space-y-0.5">
               <li>Configure room settings and create room</li>
               <li>Share the 6-character code with friends</li>
               <li>Wait for players to join (min {MIN_PLAYERS})</li>
               <li>Start the game when ready!</li>
-            </ul>
+            </ol>
           </div>
-        </div>
-      </div>
+        </SetupPanel>
+      </TableScreen>
     );
   }
 
   if (mode === 'join-setup') {
+    const codeReady = joinCode.length === 6;
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 p-4" role="main">
-        <div className="bg-white rounded-lg shadow-2xl p-6 sm:p-8 max-w-md w-full">
-          <button
-            onClick={() => setMode('menu')}
-            className="text-slate-600 hover:text-slate-800 mb-4 flex items-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 rounded"
-            aria-label="Go back to menu"
-          >
-            ← Back
-          </button>
+      <TableScreen>
+        <SetupPanel title="Join Room" onBack={() => setMode('menu')}>
+          {connectionError && <div className="cc-error" role="alert">{connectionError}</div>}
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-center mb-6 text-slate-800">
-            Join Room
-          </h1>
-
-          {connectionError && (
-            <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">
-              {connectionError}
-            </div>
-          )}
-
-          {/* Player Nickname */}
-          <div className="mb-6">
-            <label htmlFor="join-nickname-input" className="block text-sm font-medium text-slate-700 mb-2">
-              Your Nickname (Optional)
-            </label>
-            <input
-              id="join-nickname-input"
-              type="text"
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              placeholder="Enter your nickname"
-              maxLength={20}
-              aria-label="Your nickname for joining the room"
-            />
-          </div>
-
-          {/* Room Code */}
-          <div className="mb-6">
-            <label htmlFor="room-code-input" className="block text-sm font-medium text-slate-700 mb-2">
-              Room Code
-            </label>
+          <div className="cc-field">
+            <label htmlFor="room-code-input" className="cc-label">Room code</label>
             <input
               id="room-code-input"
               type="text"
               maxLength={6}
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Enter code"
-              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent uppercase text-center text-2xl font-mono tracking-widest"
-              aria-label="Room code to join"
+              placeholder="······"
+              className="cc-input cc-input--code"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
             />
           </div>
 
-          <button
-            onClick={handleJoinRoom}
-            disabled={joinCode.length !== 6 || isConnecting}
-            className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-lg transition-colors shadow-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:ring-offset-2"
-            aria-label={joinCode.length !== 6 ? "Enter a 6-character room code to join" : "Join the room"}
-          >
-            {isConnecting ? 'Connecting...' : 'Join Room'}
-          </button>
+          <div className="cc-field">
+            <label htmlFor="join-nickname-input" className="cc-label">
+              Your nickname <span className="cc-hint">optional</span>
+            </label>
+            <input
+              id="join-nickname-input"
+              type="text"
+              value={playerName}
+              onChange={(e) => setPlayerName(e.target.value)}
+              className="cc-input"
+              placeholder="Enter your nickname"
+              maxLength={20}
+              autoComplete="nickname"
+            />
+          </div>
 
-          <div className="mt-4 p-4 bg-slate-50 rounded-lg text-xs text-slate-600">
-            <p className="font-semibold mb-2">Tip:</p>
+          <div className="mt-7">
+            <button
+              type="button"
+              onClick={handleJoinRoom}
+              disabled={!codeReady || isConnecting}
+              aria-busy={isConnecting}
+              className="cc-plaque cc-plaque--seal"
+            >
+              {isConnecting ? 'Connecting…' : 'Join Room'}
+            </button>
+          </div>
+
+          <div className="cc-note">
+            <p className="cc-note__title">Tip</p>
             <p>Enter the 6-character code shared by the host to join their game room!</p>
           </div>
-        </div>
-      </div>
+        </SetupPanel>
+      </TableScreen>
     );
   }
 
