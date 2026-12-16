@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock } from 'lucide-react';
 import { getPlayerName, getPlayerColor, formatPosition } from '../utils/playerUtils';
+import { SPELLS } from '@shared/rules';
 
 const MoveHistory = ({ moves, players }) => {
   return (
@@ -34,9 +35,16 @@ const MoveHistory = ({ moves, players }) => {
               <span className="text-sm text-slate-700 flex-shrink-0">
                 {getPlayerName(move.playerId, players)}
               </span>
-              <span className="text-xs font-mono text-slate-600 ml-auto font-semibold">
-                {formatPosition(move.row, move.col)}
-              </span>
+              {move.type === 'cast' ? (
+                <span className="text-xs text-violet-700 ml-auto font-semibold">
+                  {SPELLS[move.spell]?.icon} {SPELLS[move.spell]?.name}
+                  {move.row !== undefined && <span className="font-mono"> → {formatPosition(move.row, move.col)}</span>}
+                </span>
+              ) : (
+                <span className="text-xs font-mono text-slate-600 ml-auto font-semibold">
+                  {formatPosition(move.row, move.col)}
+                </span>
+              )}
               {move.type === 'move' && (
                 <span className="text-xs text-slate-400">
                   ← {formatPosition(move.fromRow, move.fromCol)}

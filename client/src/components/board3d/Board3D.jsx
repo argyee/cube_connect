@@ -45,7 +45,13 @@ const Board3D = ({
   playerCursors = {},
   currentPlayerSlot,
   dragEnabled = true,
-  gridSize = GRID_SIZE
+  gridSize = GRID_SIZE,
+  // Arcane
+  statuses = {},
+  spellTargets = null,
+  spellColor = null,
+  fxEvents = [],
+  reducedMotion = false
 }) => {
   const [recenterToken, setRecenterToken] = useState(0);
 
@@ -118,7 +124,11 @@ const Board3D = ({
             onCellClick={onCellClick}
             onCubeHover={onCubeHover}
             onCubeLeave={onCubeLeave}
+            statuses={statuses || {}}
+            spellTargets={spellTargets}
+            spellColor={spellColor}
           />
+          <SpellFx3D events={fxEvents} reducedMotion={reducedMotion} />
           <CameraRig focusRef={focusRef} recenterToken={recenterToken} />
           </GridSizeContext.Provider>
         </Canvas>
@@ -233,7 +243,10 @@ const Scene = ({
   cursors,
   onCellClick,
   onCubeHover,
-  onCubeLeave
+  onCubeLeave,
+  statuses,
+  spellTargets,
+  spellColor
 }) => {
   const { gl } = useThree();
   const [hoverKey, setHoverKey] = useState(null);
@@ -329,6 +342,7 @@ const Scene = ({
       </mesh>
 
       <MoveTargets keys={moveTargets} />
+      {spellTargets && <MoveTargets keys={spellTargets} color={spellColor || '#a855f7'} opacity={0.55} y={0.02} />}
       {hoverKey && <HoverMarker cellKey={hoverKey} isTarget={moveTargets.has(hoverKey)} />}
 
       {Object.entries(board).map(([key, playerId]) => {
@@ -342,6 +356,8 @@ const Scene = ({
             color={player.color}
             origin={origins[key]}
             lifted={selectedCube === key}
+            frozen={Boolean(statuses[key]?.frozen)}
+            warded={Boolean(statuses[key]?.warded)}
             state={
               winningSet.has(key) ? 'winning'
                 : disconnectedSet.has(key) ? 'disconnected'
@@ -362,7 +378,7 @@ const Scene = ({
 };
 
 // Thin tiles marking where the selected cube can go
-const MoveTargets = ({ keys }) => {
+const MoveTargets = ({ keys, color = '#3b82f6', opacity = 0.35, y = 0.01 }) => {
   const ref = useRef();
   const { invalidate } = useThree();
   const gridSize = useContext(GridSizeContext);
@@ -373,13 +389,13 @@ const MoveTargets = ({ keys }) => {
     for (const key of keys) {
       const { row, col } = parseCubeKey(key);
       const [x, z] = cellToWorld(row, col, gridSize);
-      m.makeTranslation(x, 0.01, z);
+      m.makeTranslation(x, y, z);
       mesh.setMatrixAt(i++, m);
     }
     mesh.count = i;
     mesh.instanceMatrix.needsUpdate = true;
     invalidate();
-  }, [keys, invalidate, gridSize]);
+  }, [keys, invalidate, gridSize, y]);
   return (
     <instancedMesh
       ref={ref}
@@ -387,7 +403,7 @@ const MoveTargets = ({ keys }) => {
       frustumCulled={false}
       raycast={() => null}
     >
-      <meshBasicMaterial color="#3b82f6" transparent opacity={0.35} depthWrite={false} />
+      <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} />
     </instancedMesh>
   );
 };
@@ -417,7 +433,8 @@ const GLOW = {
   disconnected: { color: '#facc15', base: 0.3, pulse: 0.3 }
 };
 
-const Cube3D = ({ cellKey, color, origin, lifted, state, onPointerMove, onClick }) => {
+const Cube3D = ({ cellKey, color, origin, lifted, state, frozen, warded, onPointerMove, onClick }) => {
+  const ring = useRef();
   const ref = useRef();
   const material = useRef();
   const velocity = useRef(new THREE.Vector3());
@@ -471,9 +488,17 @@ const Cube3D = ({ cellKey, color, origin, lifted, state, onPointerMove, onClick 
         mesh.rotation.y = Math.sin(clock.elapsedTime * 2.2) * 0.25;
         mesh.position.y = goal.y + Math.max(0, Math.sin(clock.elapsedTime * 4 - (x + z) * 0.8)) * 0.35;
       }
+    } else if (frozen) {
+      mat.emissive.set('#7dd3fc');
+      mat.emissiveIntensity = 0.35;
     } else if (mat.emissiveIntensity !== 0) {
       mat.emissiveIntensity = 0;
       mesh.rotation.y = 0;
+    }
+    // The ward's rune ring turns around the cube
+    if (ring.current) {
+      ring.current.rotation.z = clock.elapsedTime * 1.6;
+      invalidate();
     }
   });
 
@@ -487,7 +512,86 @@ const Cube3D = ({ cellKey, color, origin, lifted, state, onPointerMove, onClick 
       onClick={onClick}
     >
       <meshStandardMaterial ref={material} color={color} roughness={0.4} metalness={0.05} emissiveIntensity={0} />
+      {frozen && (
+        <mesh scale={1.12} raycast={() => null}>
+          <boxGeometry args={[CUBE_SIZE, CUBE_SIZE, CUBE_SIZE]} />
+          <meshStandardMaterial color="#e0f2fe" transparent opacity={0.45} roughness={0.1} metalness={0.2} emissive="#38bdf8" emissiveIntensity={0.25} />
+        </mesh>
+      )}
+      {warded && (
+        <mesh ref={ring} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
+          <torusGeometry args={[CUBE_SIZE * 0.78, 0.045, 8, 40]} />
+          <meshStandardMaterial color="#facc15" emissive="#facc15" emissiveIntensity={0.8} />
+        </mesh>
+      )}
     </mesh>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Spell effects in 3D: simpler than the 2D particles. A glowing burst and a
+// flash of light where the spell lands (Fireball falls in first). With reduced
+// motion, only a short fade.
+
+const BURST = {
+  fireball: { color: '#f97316', size: 1.8, delay: 0.28 },
+  frost: { color: '#7dd3fc', size: 1.2, delay: 0 },
+  ward: { color: '#facc15', size: 1.3, delay: 0 },
+  thaw: { color: '#bae6fd', size: 1.1, delay: 0 }
+};
+const BURST_TIME = 0.6;
+
+const SpellFx3D = ({ events, reducedMotion }) => {
+  const shown = events.filter(e => e.key && BURST[e.kind]);
+  return shown.map(e => <Burst3D key={e.id} fx={e} reducedMotion={reducedMotion} />);
+};
+
+const Burst3D = ({ fx, reducedMotion }) => {
+  const { invalidate } = useThree();
+  const gridSize = useContext(GridSizeContext);
+  const { row, col } = parseCubeKey(fx.key);
+  const [x, z] = cellToWorld(row, col, gridSize);
+  const spec = BURST[fx.kind];
+  const shell = useRef();
+  const light = useRef();
+  const bolt = useRef();
+  const start = useRef(null);
+
+  useFrame(({ clock }) => {
+    if (start.current === null) start.current = clock.elapsedTime;
+    const t = clock.elapsedTime - start.current;
+    const delay = reducedMotion ? 0 : spec.delay;
+    // Fireball: a glowing ball drops onto the square
+    if (bolt.current) {
+      const k = Math.min(1, t / Math.max(delay, 0.01));
+      bolt.current.visible = k < 1;
+      bolt.current.position.set(x - (1 - k) * 4, REST_Y + (1 - k) * 7, z - (1 - k) * 2);
+    }
+    const p = Math.max(0, (t - delay) / BURST_TIME);
+    if (shell.current) {
+      shell.current.visible = t >= delay && p < 1;
+      const scale = reducedMotion ? spec.size : 0.3 + spec.size * (1 - Math.pow(1 - p, 3));
+      shell.current.scale.setScalar(scale);
+      shell.current.material.opacity = 0.7 * (1 - p);
+    }
+    if (light.current) light.current.intensity = t >= delay ? 6 * (1 - p) : 0;
+    if (p < 1) invalidate();
+  });
+
+  return (
+    <group>
+      {fx.kind === 'fireball' && !reducedMotion && (
+        <mesh ref={bolt} raycast={() => null}>
+          <sphereGeometry args={[0.32, 16, 12]} />
+          <meshBasicMaterial color="#fdba74" />
+        </mesh>
+      )}
+      <mesh ref={shell} position={[x, REST_Y, z]} visible={false} raycast={() => null}>
+        <sphereGeometry args={[0.6, 24, 16]} />
+        <meshBasicMaterial color={spec.color} transparent opacity={0.7} depthWrite={false} />
+      </mesh>
+      <pointLight ref={light} position={[x, REST_Y + 0.8, z]} color={spec.color} intensity={0} distance={5} />
+    </group>
   );
 };
 

@@ -8,6 +8,7 @@ import { findPlayerById } from '../utils/playerUtils';
 import { getFocusWindow, fullWindow, isWholeBoard } from '../utils/boardView';
 import { orderLine } from '@shared/view/boardEvents';
 import { useBoardFx } from '../board/useBoardFx';
+import FxCanvas from '../fx/FxCanvas';
 
 // Below this board-card width the whole board would not fit at full size, so it
 // fits itself to the screen instead (phones, small tablets)
@@ -39,7 +40,13 @@ const GameBoard = ({
   onCellSizeChange,
   playerPresence = {}, // other players' picked-up cube and drag square, by player id
   pings = [],
-  gridSize = GRID_SIZE // squares per side (smaller in Quick and Blitz)
+  gridSize = GRID_SIZE, // squares per side (smaller in Quick and Blitz)
+  // Arcane
+  statuses = {}, // { cubeKey: { frozen?, warded? } }
+  spellTargets = null, // Set of cube keys the picked spell can hit, while targeting
+  spellColor = null,
+  fxEvents = [], // from useGameFx, for the particle layer
+  reducedMotion = false
 }) => {
   const [zoom, setZoom] = useState(1); // Desktop zoom: 0.5 to 2 in 0.25 steps
   const [showWhole, setShowWhole] = useState(false); // Phone: whole board instead of the cubes' area
@@ -132,6 +139,21 @@ const GameBoard = ({
     () => (movingCube ? getMoveTargets(board, movingCube, gridSize) : new Set()),
     [board, movingCube, gridSize]
   );
+
+  // Particle layer: where a square's centre is, in grid pixels
+  const gridPx = {
+    width: cols.length * cellPx + (cols.length - 1) * CELL_GAP + GRID_CHROME,
+    height: rows.length * cellPx + (rows.length - 1) * CELL_GAP + GRID_CHROME
+  };
+  const pointOf = (key) => {
+    const [row, col] = key.split(',').map(Number);
+    if (row < view.top || row > view.bottom || col < view.left || col > view.right) return null;
+    return {
+      x: GRID_CHROME / 2 + (col - view.left) * step + cellPx / 2,
+      y: GRID_CHROME / 2 + (row - view.top) * step + cellPx / 2
+    };
+  };
+  const colorOf = (playerId) => findPlayerById(playerId, players)?.color;
 
   // Corner radii from global CSS vars
   const boardRadius = 'var(--cc-radius-board)';
@@ -226,7 +248,18 @@ const GameBoard = ({
             ))}
           </div>
 
-          {/* Game grid */}
+          {/* Game grid, with the particle layer over it */}
+          <div className="relative flex-shrink-0">
+          <FxCanvas
+            events={fxEvents}
+            pointOf={pointOf}
+            cell={cellPx}
+            width={gridPx.width}
+            height={gridPx.height}
+            margin={Math.round(cellPx * 2)}
+            colorOf={colorOf}
+            reducedMotion={reducedMotion}
+          />
           <div
             className="grid bg-slate-200 border-4 border-slate-300 rounded-lg flex-shrink-0"
             style={{
@@ -267,9 +300,14 @@ const GameBoard = ({
                   cellPings={pingsByKey[getCubeKey(row, col)]}
                   isMoveTarget={moveTargets.has(getCubeKey(row, col))}
                   cellSize={cellSize}
+                  status={statuses[getCubeKey(row, col)]}
+                  isSpellTarget={spellTargets ? spellTargets.has(getCubeKey(row, col)) : false}
+                  spellColor={spellColor}
+                  targeting={Boolean(spellTargets)}
                 />
               ))
             )}
+          </div>
           </div>
         </div>
       </div>
@@ -303,7 +341,11 @@ const BoardCell = ({
   ghostColor,
   cellPings,
   isMoveTarget,
-  cellSize
+  cellSize,
+  status,
+  isSpellTarget,
+  spellColor,
+  targeting
 }) => {
   const key = getCubeKey(row, col);
   const playerId = board[key];
@@ -312,7 +354,8 @@ const BoardCell = ({
   const hasCube = playerId !== undefined;
   const player = hasCube ? findPlayerById(playerId, players) : null;
   const currentPlayerId = players[currentPlayer]?.id;
-  const isCurrentPlayersCube = dragEnabled && playerId === currentPlayerId;
+  // Frozen cubes can't be picked up
+  const isCurrentPlayersCube = dragEnabled && playerId === currentPlayerId && !status?.frozen;
   const isBeingDragged = activeDragCube === key;
   const showCube = hasCube && !isBeingDragged;
 
@@ -381,6 +424,21 @@ const BoardCell = ({
             style={{ opacity: isBeingDragged ? 0 : 1, transition: 'none' }}
           />
         </div>
+      )}
+
+      {/* Arcane statuses: frost and ward */}
+      {showCube && status?.frozen && (
+        <div className="cc-frozen" title={`Frozen for ${status.frozen} more turn${status.frozen === 1 ? '' : 's'}`}>
+          <span className="cc-frozen-glyph">❄</span>
+        </div>
+      )}
+      {showCube && status?.warded && <div className="cc-warded" title="Warded: immune to spells" />}
+
+      {/* While a spell is being aimed: the cubes it can hit glow, the rest fade back */}
+      {targeting && showCube && (
+        isSpellTarget
+          ? <div className="cc-spell-target" style={{ '--cc-fx-color': spellColor || '#a855f7' }} />
+          : <div className="absolute inset-0 bg-white/50 pointer-events-none" style={{ borderRadius: 'var(--cc-radius-cell)' }} />
       )}
 
       {/* Dust puff where a placed cube lands */}

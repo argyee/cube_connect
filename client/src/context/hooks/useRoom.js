@@ -226,6 +226,16 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
 
   const skipTurn = () => emitToRoom('skipTurn');
 
+  // Arcane: cast the card at `card` in your hand, on `target` ({ row, col }) if it needs one
+  const castSpell = (card, target = null) => emitToRoom('castSpell', target ? { card, target } : { card });
+
+  // Only the host switches spells on or off, before the game starts
+  const setArcane = (enabled) => {
+    if (playerSlot === 0 && emitToRoom('setArcane', { enabled })) {
+      logger.info('useRoom', 'Host switched spells', { enabled });
+    }
+  };
+
   // After a win: ask for (or take back) a rematch. It starts once everyone agrees.
   const voteRematch = (vote) => emitToRoom('voteRematch', { vote });
 
@@ -267,6 +277,8 @@ export const useRoom = ({ socket, socketRef, connectSocket }) => {
     placeCube,
     moveCube,
     skipTurn,
+    castSpell,
+    setArcane,
     setTimerEnabledOnline,
     roomSettings,
     setGameMode,

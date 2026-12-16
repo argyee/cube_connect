@@ -6,3 +6,4 @@ export type * from './types.ts';
 export * from './board.ts';
 export * from './game.ts';
 export * from './modes.ts';
+export * from './spells.ts';

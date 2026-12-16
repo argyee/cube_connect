@@ -1,4 +1,5 @@
 import { useMemo, useReducer } from 'react';
+import { createArcane, startTurn } from '@shared/rules';
 import { INITIAL_CUBES, WIN_CONDITIONS, GRID_SIZE, generatePlayers } from '../../utils/constants.js';
 import logger from '../../utils/logger.js';
 import { useSocketEvent } from './useLatest.js';
@@ -25,7 +26,9 @@ export const initialGameState = {
   startedAt: null,
   // Goes up with every game started (first game, rematch, restore), so views
   // that keep per-game state (move history, clock) can start fresh
-  gameNumber: 0
+  gameNumber: 0,
+  // Arcane games: mana, spell cards and cube statuses (see shared/rules/spells.ts), else null
+  arcane: null
 };
 
 // A server-clock time (ms) converted to this device's clock
@@ -65,6 +68,7 @@ export const gameReducer = (state, action) => {
         players: gameState.players,
         winCondition: gameState.winCondition,
         gridSize: gameState.gridSize ?? GRID_SIZE,
+        arcane: gameState.arcane ?? null,
         gameStarted: true,
         winner: null,
         winningLine: [],
@@ -84,13 +88,16 @@ export const gameReducer = (state, action) => {
         selectedCube: null,
         winner: gameState.winner || state.winner,
         winningLine: gameState.winningLine || [],
+        arcane: gameState.arcane ?? null,
         ...timing
       };
     }
     case 'startLocal': {
       const { config } = action;
+      const playerCount = config ? config.players.length : state.players.length;
       return {
         ...state,
+        arcane: config?.arcane ? startTurn(createArcane(playerCount, config.seed ?? 1), 0) : null,
         players: config ? config.players : defaultPlayers(),
         winCondition: config ? config.winCondition : state.winCondition,
         gridSize: config?.gridSize ?? GRID_SIZE,
@@ -117,6 +124,7 @@ export const gameReducer = (state, action) => {
         invalidMoveMessage: '',
         moves: [],
         startedAt: null,
+        arcane: null,
         gameStarted: false
       };
     default:
@@ -134,7 +142,8 @@ const SETTABLE = [
   'winCondition',
   'invalidMoveMessage',
   'gameStarted',
-  'moves'
+  'moves',
+  'arcane'
 ];
 
 const setterName = (key) => `set${key[0].toUpperCase()}${key.slice(1)}`;

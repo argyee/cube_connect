@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useGame } from '../context/useGame';
 import { Users, Copy, CheckCircle, Settings, HelpCircle } from 'lucide-react';
 import HowToPlay, { shouldShowRulesOnFirstVisit } from './HowToPlay';
+import ArcaneToggle from '../spells/ArcaneToggle';
 import { PLAYER_COLORS, MIN_PLAYERS } from '../utils/constants';
 import { GAME_MODES, GAME_MODE_IDS, getGameMode, resolveModeSettings } from '@shared/rules';
 
@@ -23,6 +24,7 @@ const Lobby = () => {
     playerReadyStatus,
     roomSettings,
     setGameMode,
+    setArcane,
     turnTimerEnabled,
     setTimerEnabledOnline
   } = useGame();
@@ -88,7 +90,7 @@ const Lobby = () => {
             Waiting for Players
           </h1>
           <p className="text-slate-600 text-xs sm:text-sm">
-            {mode.name} · {settings.winCondition} in a row
+            {mode.name}{settings.arcane ? ' + Arcane' : ''} · {settings.winCondition} in a row
           </p>
         </div>
 
@@ -154,6 +156,7 @@ const Lobby = () => {
             })}
           </div>
           <p className="text-xs text-slate-500 text-center mt-1.5" aria-live="polite">{mode.tagline}</p>
+          <ArcaneToggle enabled={Boolean(settings.arcane)} onChange={setArcane} disabled={!isHost} />
 
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mt-3">
             {[

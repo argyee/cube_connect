@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { randomInt } from 'node:crypto';
 import { customAlphabet } from 'nanoid';
 import { hexadecimalUppercase } from 'nanoid-dictionary';
 import logger from '../utils/logger.ts';
@@ -47,7 +48,8 @@ export const roomSettings = (room: Room): RoomSettings => ({
     cubesPerPlayer: room.cubesPerPlayer || INITIAL_CUBES,
     winCondition: room.winCondition
   }),
-  timerEnabled: room.timerEnabled
+  timerEnabled: room.timerEnabled,
+  arcane: Boolean(room.arcane)
 });
 export interface LeaveResult {
   room: Room;
@@ -94,6 +96,7 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
       started: false,
       timerEnabled: false,
       mode: DEFAULT_MODE,
+      arcane: false,
       createdAt: Date.now(),
       disconnected: {},
       rematchVotes: []
@@ -276,7 +279,9 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
         })),
         cubesPerPlayer: settings.cubesPerPlayer,
         winCondition: settings.winCondition,
-        gridSize: settings.gridSize
+        gridSize: settings.gridSize,
+        arcane: settings.arcane,
+        seed: randomInt(0, 2 ** 32 - 1)
       }),
       turnEndsAt: null,
       startedAt: Date.now()
@@ -352,6 +357,18 @@ export class RoomManager extends EventEmitter<RoomManagerEvents> {
     room.timerEnabled = timerOnByDefault(mode);
     this.store.save(room);
     logger.info(`Room ${roomCode} switched to ${mode} mode`);
+    return { success: true, settings: roomSettings(room) };
+  }
+
+  /** Switch spells (Arcane) on or off before the game starts. Works with any mode. */
+  setArcane(roomCode: string, enabled: boolean): ModeResult {
+    const room = this.store.get(roomCode);
+    if (!room) return { success: false, error: 'Room not found' };
+    if (room.started) return { success: false, error: 'Spells can only be changed before the game starts' };
+
+    room.arcane = enabled;
+    this.store.save(room);
+    logger.info(`Room ${roomCode} switched spells ${enabled ? 'on' : 'off'}`);
     return { success: true, settings: roomSettings(room) };
   }
 

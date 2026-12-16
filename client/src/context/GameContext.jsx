@@ -60,7 +60,8 @@ export const GameProvider = ({ children }) => {
     setLocalMode(config?.mode ?? DEFAULT_MODE);
     setLocalTurnSeconds(config?.turnSeconds ?? DEFAULT_TURN_SECONDS);
     if (config?.timerEnabled !== undefined) room.setTurnTimerEnabled(config.timerEnabled);
-    game.startLocal(config);
+    // Arcane decks are shuffled from a seed; pick a new one for every local game
+    game.startLocal(config?.arcane ? { ...config, seed: Math.floor(Math.random() * 2 ** 32) } : config);
     room.setIsOnlineMode(false);
   };
 
@@ -91,6 +92,8 @@ export const GameProvider = ({ children }) => {
     setMoves: game.setMoves,
     startedAt: game.startedAt,
     gameNumber: game.gameNumber,
+    arcane: game.arcane,
+    setArcaneState: game.setArcane,
 
     // Connection
     socket,
@@ -113,6 +116,7 @@ export const GameProvider = ({ children }) => {
     setTurnTimerEnabled: room.setTurnTimerEnabled,
     roomSettings: room.roomSettings,
     setGameMode: room.setGameMode,
+    setArcane: room.setArcane,
     rematchVotes: room.rematchVotes,
     rematchNeeded: room.rematchNeeded,
 
@@ -142,6 +146,7 @@ export const GameProvider = ({ children }) => {
     placeCube: room.placeCube,
     moveCube: room.moveCube,
     skipTurn: room.skipTurn,
+    castSpell: room.castSpell,
     voteRematch: room.voteRematch,
     sendCursorPosition: presence.sendCursorPosition,
     sendPresence: presence.sendPresence,

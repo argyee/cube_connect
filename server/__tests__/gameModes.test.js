@@ -59,7 +59,7 @@ test('the host picks Blitz: everyone hears it, and the game uses its board, cube
   const { settings } = io.lastOf('roomSettingsChanged').payload;
   assert.equal(io.lastOf('roomSettingsChanged').target, roomCode);
   assert.deepEqual(settings, {
-    mode: 'blitz', gridSize: 10, cubesPerPlayer: 5, winCondition: 4, turnSeconds: 10, timerLocked: true, timerEnabled: true
+    mode: 'blitz', gridSize: 10, cubesPerPlayer: 5, winCondition: 4, turnSeconds: 10, timerLocked: true, timerEnabled: true, arcane: false
   });
 
   handleStartGame(host, io, { roomCode });

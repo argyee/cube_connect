@@ -33,6 +33,8 @@ export interface Room {
   timerEnabled: boolean;
   /** Preset picked by the host in the lobby; Classic uses the settings above. */
   mode: GameModeId;
+  /** Arcane: the host switched spells on for this room. */
+  arcane: boolean;
   createdAt: number;
   /** Keyed by slot. Players here keep their slot until their grace period ends. */
   disconnected: Record<number, DisconnectedPlayer>;
@@ -57,6 +59,7 @@ interface RoomInfo {
 /** The mode and what the game will be played with, plus whether the timer is on. */
 export interface RoomSettings extends ModeSettings {
   timerEnabled: boolean;
+  arcane: boolean;
 }
 
 interface GameStartedPayload extends RoomInfo {

@@ -12,6 +12,7 @@ import {
   generatePlayers
 } from '../utils/constants';
 import { GAME_MODES, GAME_MODE_IDS, resolveModeSettings, timerOnByDefault } from '@shared/rules';
+import ArcaneToggle from '../spells/ArcaneToggle';
 
 const PlayerSetup = ({ onBack, onStart }) => {
   const [playerCount, setPlayerCount] = useState(3);
@@ -22,6 +23,7 @@ const PlayerSetup = ({ onBack, onStart }) => {
   );
   const [debugMode, setDebugMode] = useState(false);
   const [mode, setMode] = useState('classic');
+  const [arcane, setArcane] = useState(false);
   // Quick and Blitz fix the board, cubes and win line; Classic uses the choices below
   const settings = resolveModeSettings(mode, { cubesPerPlayer, winCondition });
   const isClassic = mode === 'classic';
@@ -49,6 +51,7 @@ const PlayerSetup = ({ onBack, onStart }) => {
       gridSize: settings.gridSize,
       turnSeconds: settings.turnSeconds,
       timerEnabled: timerOnByDefault(mode),
+      arcane,
       debugMode
     });
   };
@@ -72,6 +75,7 @@ const PlayerSetup = ({ onBack, onStart }) => {
           <p className="mt-2 text-center text-[0.9375rem] italic" style={{ color: 'var(--cc-bone-soft)' }}>
             {GAME_MODES[mode].tagline}
           </p>
+          <ArcaneToggle enabled={arcane} onChange={setArcane} variant="table" />
         </div>
 
         <ChoiceGroup
