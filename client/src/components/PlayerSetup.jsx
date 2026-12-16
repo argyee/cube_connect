@@ -75,7 +75,7 @@ const PlayerSetup = ({ onBack, onStart }) => {
           <p className="mt-2 text-center text-[0.9375rem] italic" style={{ color: 'var(--cc-bone-soft)' }}>
             {GAME_MODES[mode].tagline}
           </p>
-          <ArcaneToggle enabled={arcane} onChange={setArcane} />
+          <ArcaneToggle enabled={arcane} onChange={setArcane} variant="table" />
         </div>
 
         <ChoiceGroup
