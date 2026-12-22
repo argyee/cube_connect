@@ -1,0 +1,1458 @@
+// Cube Connect: the 3D table. Draws the board, cubes, trays and candles and
+// animates them; it knows nothing about turns or rules (index.html has those).
+// Every surface is generated here, so there are no image files to load.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const PLAYERS = [
+  { name: 'Blue', color: '#3b82f6', body: '#1c62d8', emblem: 'compass' },
+  { name: 'Red', color: '#ef4444', body: '#c81d1f', emblem: 'shield' },
+  { name: 'Green', color: '#22c55e', body: '#12913d', emblem: 'dragon' },
+  { name: 'Amber', color: '#f59e0b', body: '#f0a000', emblem: 'sun' },
+  { name: 'Purple', color: '#8b5cf6', body: '#6a35d8', emblem: 'moon' },
+  { name: 'Pink', color: '#ec4899', body: '#d92a83', emblem: 'rose' }
+];
+
+const CUBE = 0.84;
+const WELL = -0.1; // floor of a square, below the top of the board
+const REST = WELL + CUBE / 2;
+const TABLE = -0.95;
+const TRAY_REST = TABLE + 0.1 + CUBE / 2;
+
+const DRAGON = 'M455 173L451 180L451 187L463 217L487 257L507 283L513 288L523 291L600 299L618 323L621 333L620 336L580 313L470 295L413 278L337 242L283 203L273 204L268 213L276 230L297 254L328 283L365 310L440 343L453 345L477 341L481 343L479 353L481 357L520 365L527 368L528 373L523 375L483 372L420 359L380 345L373 347L374 353L381 363L424 393L450 404L497 413L493 417L477 419L424 417L447 437L463 446L480 449L520 448L529 450L531 453L517 467L512 487L514 507L523 524L533 531L547 528L549 530L542 540L524 550L521 553L524 557L547 560L593 549L630 548L657 552L690 562L723 577L730 587L729 610L733 612L753 600L774 583L792 563L793 555L783 554L760 561L757 557L757 544L753 541L743 540L723 547L720 543L719 530L715 527L697 524L680 515L647 510L646 507L663 499L690 500L710 509L733 512L747 521L770 521L774 523L780 536L803 529L823 541L832 533L844 513L864 460L847 426L824 400L817 397L810 399L807 403L809 417L801 423L783 417L763 406L750 393L750 387L756 373L746 360L735 353L697 340L667 322L653 318L620 294L603 292L503 217L467 173L457 172ZM291 317L283 321L273 331L257 334L238 347L234 353L237 367L221 387L218 397L220 403L231 413L232 433L240 444L253 450L273 449L283 458L293 460L300 457L313 445L333 443L341 437L346 430L349 410L362 397L364 383L363 377L353 370L350 363L349 333L333 324L323 328L313 327L303 316L293 316ZM277 346L300 344L316 350L317 357L303 370L293 375L287 372L270 357L271 350L275 347ZM327 366L333 365L337 368L341 390L337 405L330 408L326 407L312 393L309 387L326 367ZM253 369L260 372L275 390L274 397L263 410L253 415L247 407L244 383L247 373L251 370ZM623 386L660 392L686 403L710 430L712 437L707 440L700 438L690 429L657 432L646 430L636 420L633 403L621 390L622 387ZM287 406L300 408L317 423L317 429L313 432L300 435L277 436L268 430L270 420L286 407ZM131 410L120 417L107 434L100 435L87 429L70 439L60 453L66 467L65 477L58 487L43 495L41 503L43 519L57 522L65 530L68 540L63 557L70 567L77 571L93 564L110 568L118 573L121 583L127 585L140 580L150 569L188 543L201 520L223 510L226 493L224 487L209 480L202 467L202 460L210 443L200 428L190 426L173 432L160 430L153 427L147 411L133 409ZM403 443L357 456L320 470L262 500L258 503L260 505L287 499L293 500L294 503L230 537L187 567L167 585L140 617L121 653L127 654L160 636L171 637L172 643L161 687L160 727L170 771L183 802L203 830L247 867L273 880L313 892L323 892L333 884L377 894L417 894L443 890L485 877L532 857L545 847L483 855L440 851L424 847L421 843L423 830L427 827L477 835L510 833L540 828L564 820L597 804L624 780L620 778L580 791L550 795L497 789L447 766L420 744L407 748L400 745L389 727L382 700L380 687L367 703L362 687L365 640L376 610L407 566L413 565L417 573L420 572L450 539L490 510L492 503L490 501L483 500L453 510L417 527L387 546L361 567L326 610L316 630L307 661L304 687L307 713L317 744L330 771L357 804L383 824L406 837L410 843L393 840L367 828L337 806L315 783L298 757L286 727L280 697L279 660L277 655L267 665L253 687L227 741L223 740L222 730L231 690L248 650L278 607L306 577L340 548L383 522L427 502L484 483L493 477L495 467L490 463L463 461L423 441L403 443ZM120 452L137 450L157 455L172 467L182 483L184 503L177 523L163 538L147 547L123 548L100 537L90 527L81 510L81 493L87 477L100 463L117 453ZM807 456L817 460L822 467L822 477L816 477L801 463L800 460L805 457ZM631 623L623 630L620 650L613 660L587 668L573 657L563 657L531 683L526 693L539 710L540 720L527 741L507 746L499 750L492 763L493 773L527 779L557 775L561 770L573 737L590 716L617 699L653 690L683 697L708 713L723 740L725 773L719 790L709 807L687 825L653 836L607 831L590 842L549 870L546 873L547 878L553 880L577 866L587 865L613 873L619 897L623 902L660 898L667 890L672 870L680 864L703 855L730 868L762 843L767 833L752 817L756 800L767 783L790 776L799 767L802 733L797 729L770 726L754 700L757 690L773 670L767 660L743 643L733 645L713 658L690 654L678 647L673 623L660 620L633 622ZM132 693L117 694L108 707L108 713L120 723L120 737L118 747L106 760L105 770L112 787L117 788L130 785L137 787L145 797L149 807L150 817L157 822L167 822L170 817L148 780L141 760L136 730L139 693L137 691L133 693Z';
+
+/* ---------- small helpers ---------- */
+
+const rand = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const canvasOf = (w, h = w) => {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')];
+};
+const ease = {
+  out: (t) => 1 - (1 - t) ** 4,
+  inOut: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+  in: (t) => t * t
+};
+
+/* ---------- textures made on the graphics card ---------- */
+
+const NOISE = /* glsl */ `
+  float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+  float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+  float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+17.1; a*=.5; } return s; }`;
+
+// Wood with the grain along x. rgb is the colour, alpha the height of the surface.
+const WOOD = /* glsl */ `
+  uniform vec3 cDark,cMid,cLight; uniform float span,planks;
+  void main(){
+    vec2 p=vUv*span; float seam=1.; 
+    if(planks>0.){
+      float row=floor(p.y/planks); float fy=fract(p.y/planks);
+      p.x+=h21(vec2(row,3.))*40.; p.y+=row*31.7;
+      float len=planks*4.5, fx=fract(p.x/len), col=floor(p.x/len);
+      p.y+=col*13.1; 
+      seam=smoothstep(0.,.012,min(fy,1.-fy))*smoothstep(0.,.003,min(fx,1.-fx));
+      p.x+=h21(vec2(row,col))*9.;
+    }
+    float warp=fbm(p*vec2(.14,.7)+3.)*2.6+fbm(p*vec2(.5,2.6))*.55;
+    float ring=.5+.5*sin((p.y*1.15+warp*2.1)*6.2831);
+    ring=pow(ring,1.6);
+    float fiber=fbm(vec2(p.x*.8,p.y*(planks>0.?15.:34.)));
+    float pore=smoothstep(.62,.9,vn(vec2(p.x*1.6,p.y*(planks>0.?30.:70.))))*smoothstep(.35,.7,fbm(p*vec2(.8,5.)+9.));
+    float tone=fbm(p*vec2(.25,.5)+40.);
+    vec3 c=mix(cDark,cMid,clamp(ring*.55+fiber*.75-.12,0.,1.));
+    c=mix(c,cLight,pow(clamp(fiber*.9+tone*.55-.42,0.,1.),1.5)*.9);
+    c*=1.-pore*.55; c*=mix(.12,1.,seam);
+    gl_FragColor=vec4(c,(.55+fiber*.35-pore*.5)*seam);
+  }`;
+const NORMAL = /* glsl */ `
+  uniform sampler2D src; uniform vec2 px; uniform float strength; uniform vec4 pick;
+  float H(vec2 o){ return dot(texture2D(src,vUv+o*px),pick); }
+  void main(){
+    float x=(H(vec2(-1,0))-H(vec2(1,0)))*2.+H(vec2(-1,1))-H(vec2(1,1))+H(vec2(-1,-1))-H(vec2(1,-1));
+    float y=(H(vec2(0,-1))-H(vec2(0,1)))*2.+H(vec2(1,-1))-H(vec2(1,1))+H(vec2(-1,-1))-H(vec2(-1,1));
+    gl_FragColor=vec4(normalize(vec3(x*strength,y*strength,1.))*.5+.5,1.);
+  }`;
+const ROUGH = /* glsl */ `
+  uniform sampler2D src; uniform float lo,hi;
+  void main(){ float h=texture2D(src,vUv).a; float s=fbm(vUv*14.);
+    gl_FragColor=vec4(1.,clamp(mix(hi,lo,smoothstep(.2,.9,h))+(s-.5)*.22,0.,1.),0.,1.); }`;
+const METAL = /* glsl */ `
+  void main(){ float s=fbm(vUv*9.), k=smoothstep(.72,.8,vn(vUv*vec2(9.,420.)))*.07+smoothstep(.75,.82,vn(vUv.yx*vec2(7.,390.)+5.))*.05;
+    gl_FragColor=vec4(1.,clamp(.24+s*.42+k,0.,1.),1.,1.); }`;
+
+const makeBaker = (renderer) => {
+  const scene = new THREE.Scene();
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  scene.add(quad);
+  return (fragment, uniforms, size, half = false, wrap = THREE.MirroredRepeatWrapping) => {
+    const rt = new THREE.WebGLRenderTarget(size, size, {
+      type: half ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      depthBuffer: false,
+      wrapS: wrap,
+      wrapT: wrap,
+      anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    });
+    quad.material = new THREE.ShaderMaterial({
+      uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])),
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: 'varying vec2 vUv;\n' + NOISE + fragment,
+      toneMapped: false
+    });
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, cam);
+    renderer.setRenderTarget(null);
+    quad.material.dispose();
+    return rt.texture;
+  };
+};
+
+const linear = (hex) => new THREE.Color(hex); // three converts hex to linear for us
+
+const makeWood = (bake, { dark, mid, light, span, planks = 0, lo, hi, size, strength }) => {
+  const map = bake(WOOD, { cDark: linear(dark), cMid: linear(mid), cLight: linear(light), span, planks }, size, true);
+  const px = new THREE.Vector2(1 / size, 1 / size);
+  return {
+    map,
+    normalMap: bake(NORMAL, { src: map, px, strength, pick: new THREE.Vector4(0, 0, 0, 1) }, size),
+    roughnessMap: bake(ROUGH, { src: map, lo, hi }, size)
+  };
+};
+
+/* ---------- the emblems carved into the cubes ---------- */
+
+// Each is drawn white on clear, in a box from -0.5 to 0.5.
+const star = (x, points, outer, inner, turn = 0) => {
+  x.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const a = turn - Math.PI / 2 + (i * Math.PI) / points;
+    const r = i % 2 ? inner : outer;
+    x.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  x.closePath();
+  x.fill();
+};
+const disc = (x, r, cx = 0, cy = 0) => {
+  x.beginPath();
+  x.arc(cx, cy, r, 0, 7);
+  x.fill();
+};
+const cut = (x, draw) => {
+  x.save();
+  x.globalCompositeOperation = 'destination-out';
+  draw();
+  x.restore();
+};
+const EMBLEMS = {
+  compass(x) {
+    disc(x, 0.31);
+    cut(x, () => disc(x, 0.262));
+    cut(x, () => star(x, 4, 0.47, 0.115));
+    star(x, 4, 0.25, 0.06, Math.PI / 4);
+    cut(x, () => star(x, 4, 0.46, 0.105));
+    star(x, 4, 0.44, 0.075);
+    cut(x, () => disc(x, 0.028));
+  },
+  shield(x) {
+    const shape = (s) => {
+      x.save();
+      x.scale(s, s);
+      x.beginPath();
+      x.moveTo(0, -0.42);
+      x.quadraticCurveTo(0.16, -0.31, 0.36, -0.32);
+      x.bezierCurveTo(0.38, 0.05, 0.27, 0.29, 0, 0.44);
+      x.bezierCurveTo(-0.27, 0.29, -0.38, 0.05, -0.36, -0.32);
+      x.quadraticCurveTo(-0.16, -0.31, 0, -0.42);
+      x.fill();
+      x.restore();
+    };
+    shape(1);
+    cut(x, () => shape(0.78));
+    // the many-sided die on the crest's shield
+    x.save();
+    x.translate(0, -0.01);
+    star(x, 3, 0.235, 0.205, 0);
+    cut(x, () => {
+      x.lineWidth = 0.026;
+      x.lineJoin = 'round';
+      x.beginPath();
+      const v = (r, d) => [Math.cos((d * Math.PI) / 180) * r, Math.sin((d * Math.PI) / 180) * r];
+      const inner = [-90, 30, 150].map((d) => v(0.125, d));
+      const outer = [-90, -30, 30, 90, 150, 210].map((d) => v(0.25, d));
+      inner.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...p));
+      x.closePath();
+      [[0, 0], [0, 1], [0, 5], [1, 1], [1, 2], [1, 3], [2, 3], [2, 4], [2, 5]].forEach(([a, b]) => {
+        x.moveTo(...inner[a]);
+        x.lineTo(...outer[b]);
+      });
+      x.stroke();
+    });
+    x.restore();
+  },
+  dragon(x) {
+    x.save();
+    x.scale(0.00104, 0.00104);
+    x.translate(-462, -540);
+    x.fill(new Path2D(DRAGON), 'evenodd');
+    x.restore();
+  },
+  sun(x) {
+    star(x, 8, 0.45, 0.2);
+    star(x, 8, 0.34, 0.2, Math.PI / 8);
+    cut(x, () => disc(x, 0.205));
+    disc(x, 0.165);
+    cut(x, () => disc(x, 0.105));
+    star(x, 8, 0.088, 0.045);
+  },
+  moon(x) {
+    disc(x, 0.39, -0.03, 0);
+    cut(x, () => disc(x, 0.315, 0.115, -0.055));
+    x.save();
+    x.translate(0.13, -0.06);
+    star(x, 4, 0.215, 0.06);
+    x.restore();
+    x.save();
+    x.translate(0.3, 0.22);
+    star(x, 4, 0.095, 0.028);
+    x.restore();
+  },
+  rose(x) {
+    const petals = (r, size, turn) => {
+      for (let i = 0; i < 5; i++) {
+        const a = turn + (i * Math.PI * 2) / 5;
+        disc(x, size, Math.cos(a) * r, Math.sin(a) * r);
+      }
+    };
+    const veins = (r0, r1, turn) => {
+      x.lineWidth = 0.028;
+      for (let i = 0; i < 5; i++) {
+        const a = turn + (i * Math.PI * 2) / 5;
+        x.beginPath();
+        x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        x.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        x.stroke();
+      }
+    };
+    const up = -Math.PI / 2;
+    star(x, 5, 0.46, 0.2, Math.PI / 5); // sepals between the petals
+    cut(x, () => petals(0.24, 0.205, up));
+    petals(0.235, 0.178, up);
+    cut(x, () => veins(0.1, 0.5, up + Math.PI / 5));
+    cut(x, () => petals(0.115, 0.118, up + Math.PI / 5));
+    petals(0.108, 0.092, up + Math.PI / 5);
+    cut(x, () => disc(x, 0.082));
+    disc(x, 0.055);
+  }
+};
+
+export const drawEmblem = (ctx, id, size) => {
+  // on its own layer, because the emblems are partly cut out
+  const [layer, x] = canvasOf(Math.ceil(size));
+  x.translate(size / 2, size / 2);
+  x.scale(size, size);
+  x.fillStyle = x.strokeStyle = '#fff';
+  EMBLEMS[id](x);
+  ctx.drawImage(layer, 0, 0);
+};
+
+/** Colour, height and metal/roughness maps for one player's cubes. */
+const makeCubeMaps = (bake, player, S, index) => {
+  const r = rand(77 + index);
+  const [mask, mx] = canvasOf(S);
+  mx.translate(S * 0.17, S * 0.17);
+  drawEmblem(mx, player.emblem, S * 0.66);
+  const [caps, cx] = canvasOf(S);
+  cx.fillStyle = '#fff';
+  for (let i = 0; i < 4; i++) {
+    cx.save();
+    cx.translate(S / 2, S / 2);
+    cx.rotate((i * Math.PI) / 2);
+    cx.translate(-S / 2, -S / 2);
+    const a = S * 0.26;
+    const k = S * 0.085;
+    cx.beginPath();
+    cx.moveTo(-2, -2);
+    cx.lineTo(a, -2);
+    cx.lineTo(a, S * 0.035);
+    cx.quadraticCurveTo(k * 1.5, k * 1.5, S * 0.035, a);
+    cx.lineTo(-2, a);
+    cx.fill();
+    cx.restore();
+  }
+  const tint = (layer, color) => {
+    const [c, x] = canvasOf(S);
+    x.drawImage(layer, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = color;
+    x.fillRect(0, 0, S, S);
+    return c;
+  };
+  // hairline chips in the enamel, kept near the edges
+  const cracks = Array.from({ length: 7 }, () => {
+    const side = Math.floor(r() * 4) * (Math.PI / 2);
+    let x = (r() - 0.5) * 0.5;
+    let y = -0.5;
+    const pts = [[x, y]];
+    for (let i = 0; i < 3; i++) pts.push([(x += (r() - 0.5) * 0.07), (y += 0.02 + r() * 0.035)]);
+    return pts.map(([u, v]) => [
+      (0.5 + u * Math.cos(side) - v * Math.sin(side)) * S,
+      (0.5 + u * Math.sin(side) + v * Math.cos(side)) * S
+    ]);
+  });
+  const drawCracks = (x, style) => {
+    x.strokeStyle = style;
+    x.lineJoin = 'round';
+    cracks.forEach((p) => {
+      for (let i = 1; i < p.length; i++) {
+        x.lineWidth = (S / 512) * (5 - i * 1.4);
+        x.beginPath();
+        x.moveTo(...p[i - 1]);
+        x.lineTo(...p[i]);
+        x.stroke();
+      }
+    });
+  };
+  const speckle = (x, n, max, tone) => {
+    for (let i = 0; i < n; i++) {
+      x.fillStyle = tone(r());
+      x.beginPath();
+      x.ellipse(r() * S, r() * S, r() * max * S, r() * max * S * 0.6, r() * 3, 0, 7);
+      x.fill();
+    }
+  };
+
+  // colour
+  const [col, x] = canvasOf(S);
+  x.fillStyle = player.body;
+  x.fillRect(0, 0, S, S);
+  speckle(x, 160, 0.09, (t) => (t < 0.5 ? 'rgba(0,0,0,.022)' : 'rgba(255,255,255,.02)'));
+  let g = x.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S * 0.72);
+  g.addColorStop(0, 'rgba(255,255,255,.07)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,.3)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, S, S);
+  drawCracks(x, 'rgba(0,0,0,.55)');
+  x.shadowColor = 'rgba(0,0,0,.85)';
+  x.shadowBlur = S * 0.022;
+  for (let i = 0; i < 2; i++) {
+    x.drawImage(tint(caps, '#d3d6dc'), 0, 0);
+    x.drawImage(tint(mask, '#fff3d2'), 0, 0);
+  }
+  const map = new THREE.CanvasTexture(col);
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  // height
+  const [hgt, h] = canvasOf(S);
+  h.fillStyle = '#707070';
+  h.fillRect(0, 0, S, S);
+  speckle(h, 260, 0.03, (t) => (t < 0.5 ? 'rgba(0,0,0,.03)' : 'rgba(255,255,255,.03)'));
+  drawCracks(h, '#3a3a3a');
+  h.shadowColor = '#000';
+  h.shadowBlur = S * 0.016;
+  h.drawImage(tint(caps, '#d8d8d8'), 0, 0);
+  h.drawImage(tint(mask, '#c4c4c4'), 0, 0);
+  h.shadowColor = 'transparent';
+  h.filter = `blur(${S / 340}px)`;
+  h.drawImage(hgt, 0, 0);
+  h.filter = 'none';
+  const height = new THREE.CanvasTexture(hgt);
+  const normalMap = bake(
+    NORMAL,
+    { src: height, px: new THREE.Vector2(1 / S, 1 / S), strength: 0.95 * (S / 512), pick: new THREE.Vector4(1, 0, 0, 0) },
+    S,
+    false,
+    THREE.ClampToEdgeWrapping
+  );
+  height.dispose();
+
+  // green: roughness, blue: metalness
+  const [orm, o] = canvasOf(S);
+  o.fillStyle = 'rgb(255,92,0)';
+  o.fillRect(0, 0, S, S);
+  speckle(o, 120, 0.05, (t) => `rgba(255,${t < 0.5 ? 60 : 150},0,.12)`);
+  o.drawImage(tint(caps, 'rgb(255,92,235)'), 0, 0);
+  o.drawImage(tint(mask, 'rgb(255,96,95)'), 0, 0);
+  const mr = new THREE.CanvasTexture(orm);
+
+  // the metal alone, in gold, for cubes in a winning line
+  const [glowC, w] = canvasOf(S / 2);
+  w.fillRect(0, 0, S / 2, S / 2);
+  w.drawImage(tint(caps, '#7a4a12'), 0, 0, S / 2, S / 2);
+  w.drawImage(tint(mask, '#ffc45c'), 0, 0, S / 2, S / 2);
+  const gold = new THREE.CanvasTexture(glowC);
+  gold.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [map, mr]) t.anisotropy = 8;
+  return { map, normalMap, mr, gold };
+};
+
+/* ---------- shapes ---------- */
+
+/** Rounded cube whose six faces each show the whole texture, the right way up. */
+const makeCubeGeometry = () => {
+  const geo = new RoundedBoxGeometry(CUBE, CUBE, CUBE, 5, 0.085);
+  const p = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const faces = [
+    (x, y, z) => [-z, y], (x, y, z) => [z, y],
+    (x, y, z) => [x, -z], (x, y, z) => [x, z],
+    (x, y) => [x, y], (x, y) => [-x, y]
+  ];
+  geo.groups.forEach((group, side) => {
+    for (let i = group.start; i < group.start + group.count; i++) {
+      const [u, v] = faces[side](p.getX(i) / CUBE, p.getY(i) / CUBE, p.getZ(i) / CUBE);
+      uv.setXY(i, u + 0.5, v + 0.5);
+    }
+  });
+  geo.clearGroups();
+  return geo;
+};
+
+/**
+ * Runs a moulding profile round a rectangle with mitred corners.
+ * profile: [distance outwards, height] from the inside out. With `arm`, only
+ * that length is drawn each way from every corner (for the brass brackets).
+ */
+const sweep = (hx, hz, profile, { arm = 0, scale = 12 } = {}) => {
+  const pos = [];
+  const nor = [];
+  const uvs = [];
+  const segN = profile.slice(1).map(([d, y], i) => {
+    const [d0, y0] = profile[i];
+    const l = Math.hypot(d - d0, y - y0) || 1;
+    return [-(y - y0) / l, (d - d0) / l];
+  });
+  const smooth = (i, j) => {
+    const a = segN[i];
+    const b = segN[j];
+    if (!b || a[0] * b[0] + a[1] * b[1] < 0.8) return a;
+    const l = Math.hypot(a[0] + b[0], a[1] + b[1]);
+    return [(a[0] + b[0]) / l, (a[1] + b[1]) / l];
+  };
+  const dMax = Math.max(...profile.map((p) => p[0]));
+  for (let side = 0; side < 4; side++) {
+    const along = side % 2 ? hz : hx;
+    const out = side % 2 ? hx : hz;
+    const put = (s, d, y, n, v) => {
+      const o = out + d;
+      const [x, z] = [[s, o], [o, -s], [-s, -o], [-o, s]][side];
+      const [nx, nz] = [[0, n[0]], [n[0], 0], [0, -n[0]], [-n[0], 0]][side];
+      pos.push(x, y, z);
+      nor.push(nx, n[1], nz);
+      uvs.push((s + side * 7.3) / scale, (v + side * 3.1) / scale);
+    };
+    let v = 0;
+    for (let i = 0; i < segN.length; i++) {
+      const [d0, y0] = profile[i];
+      const [d1, y1] = profile[i + 1];
+      const v1 = v + Math.hypot(d1 - d0, y1 - y0);
+      const n0 = smooth(i, i - 1);
+      const n1 = smooth(i, i + 1);
+      const reach = along + dMax - arm;
+      const spans = arm
+        ? [[-(along + d0), -(along + d1), -reach, -reach], [reach, reach, along + d0, along + d1]]
+        : [[-(along + d0), -(along + d1), along + d0, along + d1]];
+      for (const [a0, a1, b0, b1] of spans) {
+        if (arm && (a0 >= b0 || a1 >= b1)) continue;
+        put(a0, d0, y0, n0, v);
+        put(a1, d1, y1, n1, v1);
+        put(b1, d1, y1, n1, v1);
+        put(a0, d0, y0, n0, v);
+        put(b1, d1, y1, n1, v1);
+        put(b0, d0, y0, n0, v);
+      }
+      v = v1;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geo;
+};
+
+/** All the squares: a rail grid with a bevelled, sunken inlay in each one. */
+const makeWells = (N) => {
+  const ring = (h, r, y) => {
+    const pts = [];
+    [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sz, q]) => {
+      for (let i = 0; i <= 4; i++) {
+        const a = (q + i / 4) * (Math.PI / 2);
+        pts.push([sx * (h - r) + Math.cos(a) * r, y, sz * (h - r) + Math.sin(a) * r]);
+      }
+    });
+    return pts;
+  };
+  const rim = ring(0.452, 0.1, 0);
+  const square = rim.map(([x, , z]) => {
+    const k = 0.5 / Math.max(Math.abs(x), Math.abs(z));
+    return Math.abs(Math.abs(x) - Math.abs(z)) < 0.01 ? [x * k, 0, z * k] : Math.abs(x) > Math.abs(z) ? [0.5 * Math.sign(x), 0, z] : [x, 0, 0.5 * Math.sign(z)];
+  });
+  const rings = [
+    [square, 1], [rim, 1], [ring(0.438, 0.09, -0.016), 1],
+    [ring(0.432, 0.085, WELL + 0.02), 0.5], [ring(0.418, 0.075, WELL), 0.45], [ring(0.33, 0.05, WELL), 0.9]
+  ];
+  const pos = [];
+  const shade = [];
+  const floor = [];
+  const edge = []; // the bevel, tinted like a worn gilt line
+  const across = []; // which way this bit of rail runs
+  let k = 0;
+  const tri = (list, isFloor) => {
+    const upDown = Math.abs(list.reduce((t, [p]) => t + p[0], 0)) > Math.abs(list.reduce((t, [p]) => t + p[2], 0));
+    list.forEach(([p, s]) => (pos.push(...p), shade.push(s), floor.push(isFloor), edge.push(k === 1), across.push(upDown)));
+  };
+  const n = rim.length;
+  for (k = 0; k < rings.length - 1; k++) {
+    const [A, a] = rings[k];
+    const [B, b] = rings[k + 1];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      tri([[A[i], a], [B[i], b], [B[j], b], [A[i], a], [B[j], b], [A[j], a]], k === rings.length - 2);
+    }
+  }
+  const [last, s] = rings[rings.length - 1];
+  for (let i = 0; i < n; i++) tri([[last[(i + 1) % n], s], [last[i], s], [[0, WELL, 0], 1]], true);
+  let cell = new THREE.BufferGeometry();
+  cell.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  cell = toCreasedNormals(cell, 0.7);
+  const cp = cell.attributes.position.array;
+  const cn = cell.attributes.normal.array;
+  const count = cp.length / 3;
+  const P = new Float32Array(count * 3 * N * N);
+  const Nn = new Float32Array(count * 3 * N * N);
+  const C = new Float32Array(count * 3 * N * N);
+  const U = new Float32Array(count * 2 * N * N);
+  const r = rand(5);
+  let v = 0;
+  for (let row = 0; row < N; row++) {
+    for (let col = 0; col < N; col++) {
+      const ox = col - (N - 1) / 2;
+      const oz = row - (N - 1) / 2;
+      const du = r() * 9;
+      const dv = r() * 9;
+      const turn = (row + col) % 2;
+      const tone = (turn ? 0.62 : 0.42) * (0.88 + r() * 0.24);
+      for (let i = 0; i < count; i++, v++) {
+        const x = cp[i * 3];
+        const z = cp[i * 3 + 2];
+        P.set([x + ox, cp[i * 3 + 1], z + oz], v * 3);
+        Nn.set([cn[i * 3], cn[i * 3 + 1], cn[i * 3 + 2]], v * 3);
+        const c = shade[i] * (floor[i] ? tone : 1);
+        C.set(floor[i] ? [c, c * 0.95, c * 0.9] : edge[i] ? [2.6, 1.95, 1.15] : [c * 0.8, c * 0.76, c * 0.72], v * 3);
+        // the inlays run their grain in alternating directions, like parquet
+        U.set(floor[i] ? (turn ? [z / 5 + du, x / 5 + dv] : [x / 5 + du, z / 5 + dv]) : across[i] ? [(z + oz) / 12, (x + ox) / 12 + 0.31] : [(x + ox) / 12, (z + oz) / 12], v * 2);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  return geo;
+};
+
+const arc = (cx, cy, rx, ry, from, to, steps = 8) =>
+  Array.from({ length: steps + 1 }, (_, i) => {
+    const a = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
+    return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
+  });
+
+const BAND = 0.95; // width of the lettered border
+const FRAME = [
+  [BAND + 0.1, 0], [BAND + 0.14, -0.05], [BAND + 0.2, -0.05], [BAND + 0.2, 0.03],
+  ...arc(BAND + 0.62, 0.05, 0.4, 0.2, 180, 0, 16),
+  [BAND + 1.04, 0], [BAND + 1.04, -0.32],
+  ...arc(BAND + 1.3, -0.32, 0.24, 0.26, 180, 270, 8),
+  [BAND + 1.34, -0.62], ...arc(BAND + 1.34, -0.74, 0.1, 0.1, 90, 0, 5), [BAND + 1.44, TABLE]
+];
+const FRAME_OUT = BAND + 1.44;
+
+/* ---------- the board ---------- */
+
+export function createBoard3D(canvas, { lite = false, still = false } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  let ratio = Math.min(window.devicePixelRatio || 1, lite ? 1.75 : 2);
+  renderer.setPixelRatio(ratio);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#000'); // the table fades into it
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 160);
+
+  const bake = makeBaker(renderer);
+  const T = lite ? 1024 : 2048;
+  const walnut = makeWood(bake, { dark: '#27160d', mid: '#5e3623', light: '#8f6440', span: 12, lo: 0.36, hi: 0.7, size: T, strength: 0.8 });
+  const oak = makeWood(bake, { dark: '#17100b', mid: '#33211a', light: '#4a382b', span: 26, planks: 3.2, lo: 0.42, hi: 0.8, size: T, strength: 0.7 });
+  const patina = bake(METAL, {}, 512);
+
+  /* a dim room for the metal and enamel to reflect */
+  const room = new THREE.Scene();
+  const panel = (color, power, w, h, x, y, z) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide })
+    );
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    room.add(m);
+  };
+  room.background = new THREE.Color('#1d130b');
+  panel('#ffd7a0', 9, 9, 5, -9, 11, 2);
+  panel('#ffb766', 6, 3, 7, 11, 5, -7);
+  panel('#ffe2c0', 3.4, 18, 5, -3, 6, 14);
+  panel('#9fb4d8', 1.1, 8, 8, 12, 9, 8);
+  panel('#ff9a3c', 30, 0.8, 1.6, -9, 3, -10);
+  panel('#ff9a3c', 30, 0.8, 1.6, 9, 3, -10);
+  panel('#3a2413', 1, 30, 30, 0, -9, 0);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(room, 0.03).texture;
+  scene.environmentIntensity = 0.5;
+  pmrem.dispose();
+
+  /* light: one warm lamp above the players' left shoulder, plus the candles */
+  const lamp = new THREE.DirectionalLight('#ffe0b8', 6.6);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.setScalar(lite ? 2048 : 4096);
+  lamp.shadow.radius = lite ? 2 : 3.2;
+  lamp.shadow.bias = -0.0004;
+  lamp.shadow.normalBias = 0.02;
+  scene.add(lamp, lamp.target);
+
+  /* what sits on each square, so surfaces can darken and pick up colour from
+     neighbouring cubes. rgb: cube colour, a: how much of a cube is there */
+  const shared = {
+    occ: { value: null },
+    gridN: { value: 20 },
+    boardOut: { value: 12 }
+  };
+  const withOcclusion = (material, kind) => {
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, shared);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          vWp=(modelMatrix*vec4(transformed,1.)).xyz; vWn=mat3(modelMatrix)*objectNormal;`);
+      const body = {
+        cube: `vec3 wn=normalize(vWn); float side=1.-abs(wn.y);
+          vec4 near=occAt(vWp.xz+wn.xz*.6); float deep=1.-smoothstep(-.1,.78,vWp.y);
+          ao=1.-side*near.a*(.3+.62*deep); 
+          ao*=mix(1.,mix(.42,1.,smoothstep(-.1,.3,vWp.y)),side*step(max(abs(vWp.x),abs(vWp.z)),gridN*.5));
+          bounce=near.rgb*side*deep*.10;`,
+        board: `vec4 n=vec4(0.);
+          for(int i=0;i<6;i++){ float a=float(i)*1.0472; n+=occAt(vWp.xz+vec2(cos(a),sin(a))*.42); } n/=6.;
+          vec4 self=occAt(vWp.xz); ao=1.-.72*max(n.a,self.a*.8); bounce=n.rgb*(1.-self.a)*.16;`,
+        table: `vec2 q=abs(vWp.xz)-boardOut; float d=length(max(q,0.))+min(max(q.x,q.y),0.);
+          ao=mix(.18,1.,smoothstep(-.1,2.6,d));
+          float far=1.-smoothstep(3.,26.,d); ao*=far; reflectedLight.directDiffuse*=far;`
+      }[kind];
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vWp; varying vec3 vWn; uniform sampler2D occ; uniform float gridN,boardOut;
+          vec4 occAt(vec2 p){ vec2 u=(p+gridN*.5+1.)/(gridN+2.); return texture2D(occ,clamp(u,0.,1.)); }`)
+        .replace('#include <aomap_fragment>', `
+          float ao=1.; vec3 bounce=vec3(0.); { ${body} }
+          reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*ao;
+          reflectedLight.directDiffuse*=mix(.45,1.,ao); reflectedLight.directSpecular*=ao;
+          reflectedLight.indirectDiffuse+=bounce*(diffuseColor.rgb+.04)*3.;
+          #ifdef USE_CLEARCOAT
+            clearcoatSpecularIndirect*=ao; clearcoatSpecularDirect*=ao;
+          #endif`);
+    };
+    material.customProgramCacheKey = () => 'occ-' + kind;
+    return material;
+  };
+
+  const wood = (tint, extra = {}) =>
+    new THREE.MeshPhysicalMaterial({
+      ...walnut, color: tint, normalScale: new THREE.Vector2(0.55, 0.55),
+      clearcoat: 0.35, clearcoatRoughness: 0.38, ...extra
+    });
+  const mats = {
+    wells: withOcclusion(wood('#ffffff', { vertexColors: true, clearcoat: 0.15, clearcoatRoughness: 0.5 }), 'board'),
+    band: withOcclusion(wood('#75665c'), 'board'),
+    frame: wood('#c9b8ab'),
+    tray: wood('#a08a7c'),
+    felt: new THREE.MeshStandardMaterial({ color: '#2b1710', roughness: 0.95 }),
+    brass: new THREE.MeshStandardMaterial({ color: '#e0ad55', metalness: 1, roughness: 0.62, roughnessMap: patina }),
+    table: withOcclusion(new THREE.MeshStandardMaterial({ ...oak, color: '#c9b3a2', normalScale: new THREE.Vector2(0.4, 0.4) }), 'table'),
+    wax: new THREE.MeshPhysicalMaterial({ color: '#f1dcb4', roughness: 0.5, emissive: '#ff8a2a', emissiveIntensity: 0.16, sheen: 0.4 }),
+    wick: new THREE.MeshBasicMaterial({ color: '#1a0c05' })
+  };
+  walnut.map.repeat.set(1, 1);
+
+  const cubeGeo = makeCubeGeometry();
+  const cubeMats = PLAYERS.map((p, i) => {
+    const { map, normalMap, mr, gold } = makeCubeMaps(bake, p, lite ? 384 : 512, i);
+    const m = withOcclusion(
+      new THREE.MeshPhysicalMaterial({
+        map, normalMap, roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: 1,
+        clearcoat: 0.7, clearcoatRoughness: 0.16, envMapIntensity: 1.25
+      }),
+      'cube'
+    );
+    m.userData.gold = gold;
+    return m;
+  });
+
+  /* table */
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), mats.table);
+  table.position.y = TABLE;
+  table.receiveShadow = true;
+  {
+    const uv = table.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (170 / 26), uv.getY(i) * (170 / 26));
+  }
+  scene.add(table);
+
+  /* candles */
+  const flameMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    uniforms: { time: { value: 0 }, seed: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);
+      vec3 up=normalize(mat3(viewMatrix)*vec3(0.,1.,0.)); vec3 right=normalize(cross(up,vec3(0.,0.,1.)));
+      vec3 u2=normalize(mix(vec3(0.,1.,0.),up,.75));
+      vec2 s=vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));
+      gl_Position=projectionMatrix*vec4(c.xyz+right*position.x*s.x+u2*(position.y+.5)*s.y,1.); }`,
+    fragmentShader: `varying vec2 vUv; uniform float time,seed; ${NOISE}
+      void main(){ vec2 p=vUv; float sway=(vn(vec2(time*1.7+seed*9.,p.y*1.4-time*1.3))-.5)*.34*p.y*p.y;
+        float x=(p.x-.5-sway)*2.; float y=p.y;
+        float w=.42*pow(max(y,0.),.42)*pow(max(1.-y,0.),.85)*1.75; 
+        float body=smoothstep(w,w*.35,abs(x)); float core=smoothstep(w*.62,0.,abs(x))*smoothstep(.95,.25,y);
+        vec3 c=mix(vec3(1.,.36,.06),vec3(1.,.64,.2),body*smoothstep(1.,.2,y)); c=mix(c,vec3(1.,.95,.78),core);
+        c=mix(vec3(.12,.22,.8),c,smoothstep(.0,.16,y));
+        float a=body*smoothstep(0.,.05,y); gl_FragColor=vec4(c*a*1.25,a); }`
+  });
+  const [haloC, hx] = canvasOf(128);
+  {
+    const g = hx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,170,80,.5)');
+    g.addColorStop(0.18, 'rgba(255,150,60,.26)');
+    g.addColorStop(0.5, 'rgba(255,120,40,.06)');
+    g.addColorStop(1, 'rgba(255,110,30,0)');
+    hx.fillStyle = g;
+    hx.fillRect(0, 0, 128, 128);
+  }
+  const haloTex = new THREE.CanvasTexture(haloC);
+  haloTex.colorSpace = THREE.SRGBColorSpace;
+  const candles = [];
+  const addCandle = (group, x, z, h, r) => {
+    const g = new THREE.Group();
+    g.position.set(x, TABLE, z);
+    const lathe = (pts, mat) => {
+      const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), 40), mat);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+      return m;
+    };
+    const w = r + 0.75;
+    lathe([[0, 0.16], [w * 0.9, 0.16], [w, 0.34], [w + 0.07, 0.34], [w + 0.05, 0.2], [w * 0.86, 0.02], [w * 0.8, 0], [0, 0]].reverse(), mats.brass);
+    lathe([[r + 0.14, 0.16], [r + 0.14, 0.5], [r + 0.2, 0.55], [r + 0.13, 0.6], [r * 0.9, 0.6]], mats.brass);
+    const wax = lathe([[r, 0.4], [r * 1.02, h * 0.5], [r, h - 0.12], [r * 1.05, h - 0.02], [r * 0.96, h + 0.04], [r * 0.8, h - 0.03], [r * 0.4, h - 0.12], [0, h - 0.13]], mats.wax);
+    wax.castShadow = false;
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.4 + x;
+      const len = 0.4 + ((i * 37) % 10) / 9;
+      const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, len, 4, 10), mats.wax);
+      drip.position.set(Math.cos(a) * r, h - len / 2 - 0.06, Math.sin(a) * r);
+      g.add(drip);
+    }
+    const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.34, 6), mats.wick);
+    wick.position.y = h - 0.0;
+    g.add(wick);
+    const mat = flameMat.clone();
+    mat.uniforms.seed.value = candles.length * 3.7;
+    const flame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    flame.position.y = h + 0.06;
+    flame.scale.set(0.82, 1.35, 1);
+    flame.frustumCulled = false;
+    flame.renderOrder = 3;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    halo.position.y = h + 0.6;
+    halo.scale.setScalar(7);
+    g.add(flame, halo);
+    group.add(g);
+    candles.push({ mat, halo, seed: candles.length * 3.7 });
+  };
+  const candleLights = [0, 1].map(() => {
+    const l = new THREE.PointLight('#ff9d45', 0, 40, 1.7);
+    scene.add(l);
+    return l;
+  });
+
+  /* dust in the lamplight */
+  const dust = new THREE.Points(
+    new THREE.BufferGeometry(),
+    new THREE.PointsMaterial({ size: 0.075, map: haloTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  {
+    const r = rand(9);
+    dust.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 90 * 3 }, (_, i) => (i % 3 === 1 ? 1 + r() * 9 : (r() - 0.5) * 30)), 3));
+    dust.visible = !still;
+    scene.add(dust);
+  }
+
+  /* ---------- things that change with the game ---------- */
+
+  let N = 20;
+  let fixed = new THREE.Group(); // board, trays, candles
+  scene.add(fixed);
+  const cubes = new Map(); // "row,col" -> mesh
+  const pools = []; // per player, meshes waiting in the tray
+  const cubeLayer = new THREE.Group();
+  scene.add(cubeLayer);
+  let traySlots = [];
+  let occData;
+
+  const cellPos = (key, y = REST) => {
+    const [r, c] = key.split(',').map(Number);
+    return new THREE.Vector3(c - (N - 1) / 2, y, r - (N - 1) / 2);
+  };
+
+  /* tweens */
+  const tweens = new Set();
+  const tween = (ms, step, { delay = 0, curve = ease.out } = {}) =>
+    new Promise((done) => {
+      if (still) {
+        step(1);
+        dirty = shadowsDirty = true;
+        return done();
+      }
+      tweens.add({ start: performance.now() + delay, ms, step, curve, done });
+    });
+  let dirty = true;
+  let shadowsDirty = true;
+
+  const setOcc = (key, player, amount) => {
+    const [r, c] = key.split(',').map(Number);
+    const i = ((r + 1) * (N + 2) + c + 1) * 4;
+    const col = player == null ? null : cubeTint[player];
+    for (let k = 0; k < 3; k++) occData[i + k] = col ? col[k] * amount * 255 : 0;
+    occData[i + 3] = amount * 255;
+    shared.occ.value.needsUpdate = true;
+  };
+  const cubeTint = PLAYERS.map((p) => linear(p.body).toArray());
+
+  const strip = (labels, vertical) => {
+    const px = lite ? 72 : 112;
+    const [c, x] = canvasOf(vertical ? px : px * N, vertical ? px * N : px);
+    x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#fff';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = vertical ? `800 ${px * 0.5}px Alegreya, Georgia, serif` : `700 ${px * 0.46}px Cinzel, Georgia, serif`;
+    labels.forEach((t, i) => {
+      const at = (i + 0.5) * px;
+      if (vertical) x.fillText(t, px / 2, at);
+      else x.fillText(t, at, px / 2 + px * 0.03);
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 8;
+    return tex;
+  };
+
+  const mesh = (geo, mat, cast = true) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    fixed.add(m);
+    return m;
+  };
+
+  const addTray = (cx, cz, hx, hz) => {
+    const t = new THREE.Group();
+    const add = (geo, mat, cast) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      t.add(m);
+      return m;
+    };
+    add(new THREE.PlaneGeometry(hx * 2, hz * 2).rotateX(-Math.PI / 2), mats.felt, false).position.y = 0.1;
+    add(sweep(hx, hz, [[0, 0.1], [0, 0.28], ...arc(0.13, 0.28, 0.13, 0.09, 180, 0, 8), [0.27, 0.12], ...arc(0.27, 0.05, 0.07, 0.07, 90, 0, 4), [0.34, 0]]), mats.tray, true);
+    add(sweep(hx, hz, [[-0.02, 0.27], [0, 0.3], ...arc(0.13, 0.285, 0.145, 0.105, 180, 0, 8), [0.29, 0.14]], { arm: 0.75 }), mats.brass, false);
+    t.position.set(cx, TABLE, cz);
+    fixed.add(t);
+  };
+
+  let portrait = false;
+  /** Builds the table for a board size and a set of players. */
+  const build = ({ size, players, perPlayer }) => {
+    N = size;
+    tweens.clear();
+    fixed.traverse((o) => o.geometry && o.geometry.dispose());
+    scene.remove(fixed);
+    fixed = new THREE.Group();
+    scene.add(fixed);
+    cubeLayer.clear();
+    cubes.clear();
+    pools.length = 0;
+    clearMarks();
+    selected = null;
+
+    occData = new Uint8Array((N + 2) * (N + 2) * 4);
+    shared.occ.value?.dispose();
+    shared.occ.value = new THREE.DataTexture(occData, N + 2, N + 2);
+    shared.occ.value.magFilter = shared.occ.value.minFilter = THREE.LinearFilter;
+    shared.occ.value.needsUpdate = true;
+    shared.gridN.value = N;
+    const H = N / 2;
+    shared.boardOut.value = H + FRAME_OUT;
+
+    mesh(makeWells(N), mats.wells, false);
+    mesh(sweep(H, H, [[0, 0], [BAND, 0]]), mats.band, false);
+    mesh(sweep(H, H, FRAME), mats.frame);
+    // two brass lines let into the wood: one round the squares, one round the letters
+    mesh(sweep(H, H, [[0.03, 0], [0.04, 0.012], [0.075, 0.012], [0.085, 0]]), mats.brass, false);
+    mesh(sweep(H, H, [[BAND, 0], [BAND + 0.01, 0.022], [BAND + 0.09, 0.022], [BAND + 0.1, 0]]), mats.brass, false);
+    // corner brackets hug the moulding
+    const hug = FRAME.slice(3, -9).map(([d, y]) => [d + (d > BAND + 1 ? 0.022 : 0), y + 0.022]);
+    mesh(sweep(H, H, hug, { arm: 1.9 }), mats.brass);
+    const rivets = [];
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const o = H + BAND + 0.62;
+        rivets.push([sx * o, 0.275, sz * o, 1.7], [sx * (o - 0.82), 0.262, sz * o, 1], [sx * o, 0.262, sz * (o - 0.82), 1]);
+      }
+    }
+    // small brass studs every few squares help you count across a big board
+    const step = N === 20 ? 5 : N === 12 ? 4 : 5;
+    const studs = [];
+    for (let a = step; a < N; a += step) for (let b = step; b < N; b += step) studs.push([a - H, 0.0, b - H, 0.62]);
+    const all = [...rivets, ...studs];
+    const dome = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.brass, all.length);
+    all.forEach(([x, y, z, s], i) => dome.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s * 0.6, s))));
+    dome.receiveShadow = true;
+    fixed.add(dome);
+
+    // letters and numbers, inlaid in brass
+    const letters = strip(Array.from({ length: N }, (_, i) => String.fromCharCode(65 + i)), false);
+    const numbers = strip(Array.from({ length: N }, (_, i) => String(i + 1)), true);
+    const inlay = (tex) => new THREE.MeshStandardMaterial({ color: '#f0c26a', alphaMap: tex, transparent: true, metalness: 0.75, roughness: 0.36, emissive: '#7a5320', emissiveIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+    const mid = H + BAND / 2 + 0.04;
+    for (const s of [-1, 1]) {
+      const a = mesh(new THREE.PlaneGeometry(N, 1).rotateX(-Math.PI / 2), inlay(letters), false);
+      a.position.set(0, 0.004, s * mid);
+      const b = mesh(new THREE.PlaneGeometry(1, N).rotateX(-Math.PI / 2), inlay(numbers), false);
+      b.position.set(s * mid, 0.004, 0);
+    }
+
+    // a tray of waiting cubes per player: beside the board, or above and below it on a tall screen
+    const cols = Math.ceil(perPlayer / 2);
+    const len = cols * 0.98;
+    const off = H + FRAME_OUT + 1.75;
+    const sides = [[], []];
+    players.forEach((p, i) => sides[i % 2].push(p));
+    traySlots = [];
+    sides.forEach((list, side) => {
+      const gap = 1.15;
+      const total = list.length * len + (list.length - 1) * gap;
+      list.forEach((p, i) => {
+        const s = -total / 2 + len / 2 + i * (len + gap);
+        const dir = side ? 1 : -1;
+        const at = (u, v) => (portrait ? [s + u, dir * off + v] : [dir * off + v, s + u]);
+        addTray(...at(0, 0), ...(portrait ? [len / 2 + 0.08, 1.06] : [1.06, len / 2 + 0.08]));
+        traySlots[p] = Array.from({ length: perPlayer }, (_, k) => {
+          const [x, z] = at((Math.floor(k / 2) - (cols - 1) / 2) * 0.98, (k % 2 ? 0.49 : -0.49) * -dir);
+          return new THREE.Vector3(x, TRAY_REST, z);
+        });
+      });
+    });
+
+    // candles at the back corners
+    candles.length = 0;
+    const cz = -(H + FRAME_OUT + (portrait ? 5.4 : 1.6));
+    const cxx = portrait ? H + 0.5 : H + FRAME_OUT + 4.6;
+    addCandle(fixed, -cxx, cz, 4.4, 0.62);
+    addCandle(fixed, -cxx + 2.5, cz - 1.9, 2.9, 0.72);
+    addCandle(fixed, cxx, cz - 0.4, 3.5, 0.7);
+    candleLights[0].position.set(-cxx + 0.8, 4.6, cz + 0.3);
+    candleLights[1].position.set(cxx, 3.7, cz + 0.2);
+
+    lamp.position.set(-13, 10.5, -5.4);
+    const reach = H + 6;
+    Object.assign(lamp.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 60 });
+    lamp.shadow.camera.updateProjectionMatrix();
+    dirty = shadowsDirty = true;
+  };
+
+  /* cubes */
+  const newCube = (player) => {
+    const m = new THREE.Mesh(cubeGeo, cubeMats[player]);
+    m.castShadow = m.receiveShadow = true;
+    m.userData.player = player;
+    // quarter turns so a crowd of cubes doesn't look stamped out; the top stays upright
+    cubeLayer.add(m);
+    return m;
+  };
+  const jitter = (m, r) => (m.rotation.y = (r() - 0.5) * 0.05);
+
+  /** Puts every cube where the game says it is. With `drop`, they rain in. */
+  const setCubes = (board, left, { drop = false } = {}) => {
+    dim(1);
+    cubeLayer.clear();
+    cubes.clear();
+    occData.fill(0);
+    shared.occ.value.needsUpdate = true;
+    const r = rand(3);
+    Object.entries(board).forEach(([key, player], i) => {
+      const m = newCube(player);
+      jitter(m, r);
+      m.position.copy(cellPos(key));
+      cubes.set(key, m);
+      if (drop && !still) {
+        m.visible = false;
+        const y0 = 7 + r() * 2;
+        const tilt = (r() - 0.5) * 1.6;
+        tween(620, (t) => {
+          m.visible = true;
+          const f = Math.min(1, t / 0.72);
+          const b = t > 0.72 ? Math.sin(((t - 0.72) / 0.28) * Math.PI) * 0.1 : 0;
+          m.position.y = REST + (y0 - REST) * (1 - f * f) + b;
+          m.rotation.z = tilt * (1 - f);
+          setOcc(key, player, Math.max(0, f * 3 - 2));
+        }, { delay: 500 + i * 42, curve: (t) => t });
+      } else setOcc(key, player, 1);
+    });
+    traySlots.forEach((slots, player) => {
+      pools[player] = [];
+      for (let k = 0; k < (left[player] || 0); k++) {
+        const m = newCube(player);
+        jitter(m, r);
+        m.rotation.y *= 3;
+        m.position.copy(slots[k]);
+        pools[player].push(m);
+      }
+    });
+    dirty = shadowsDirty = true;
+  };
+
+  const hop = (m, from, to, height, ms) => {
+    const spin = m.rotation.y;
+    return tween(ms, (t) => {
+      const e = ease.inOut(Math.min(1, t / 0.8));
+      m.position.lerpVectors(from, to, e);
+      const settle = t > 0.8 ? Math.sin(((t - 0.8) / 0.2) * Math.PI) * 0.05 : 0;
+      m.position.y += Math.sin(e * Math.PI) * height + settle;
+      m.rotation.x = Math.sin(e * Math.PI) * 0.35;
+      m.rotation.y = spin * (1 - e);
+    }, { curve: (t) => t });
+  };
+
+  const place = async (key, player) => {
+    const m = pools[player].pop() || newCube(player);
+    cubes.set(key, m);
+    const to = cellPos(key);
+    const dist = m.position.distanceTo(to);
+    tween(300, (t) => cubes.get(key) === m && setOcc(key, player, t), { delay: 430 });
+    await hop(m, m.position.clone(), to, 2 + dist * 0.12, 720);
+    if (cubes.get(key) === m) markLast(key);
+  };
+  const move = async (from, to) => {
+    const m = cubes.get(from);
+    const player = m.userData.player;
+    selected = null;
+    cubes.delete(from);
+    cubes.set(to, m);
+    tween(200, (t) => !cubes.has(from) && setOcc(from, player, 1 - t));
+    tween(260, (t) => cubes.get(to) === m && setOcc(to, player, t), { delay: 380 });
+    const a = m.position.clone();
+    const b = cellPos(to);
+    await hop(m, a, b, 0.7 + a.distanceTo(b) * 0.12, 620);
+    if (cubes.get(to) === m) markLast(to);
+  };
+
+  /* picking a cube up */
+  let selected = null;
+  const select = (key) => {
+    const was = selected;
+    selected = key;
+    for (const [k, up] of [[was, false], [key, true]]) {
+      const m = k && cubes.get(k);
+      if (!m) continue;
+      const y0 = m.position.y;
+      const y1 = up ? REST + 0.62 : REST;
+      const player = m.userData.player;
+      tween(260, (t) => {
+        if (cubes.get(k) !== m) return;
+        m.position.y = y0 + (y1 - y0) * t;
+        setOcc(k, player, up ? 1 - t * 0.75 : 0.25 + t * 0.75);
+      });
+    }
+  };
+  /** A cube that can't be lifted rattles, and the cubes it holds in place glow. */
+  const refuse = (key, others = []) => {
+    const m = cubes.get(key);
+    const x = m.position.x;
+    tween(420, (t) => (m.position.x = x + Math.sin(t * 26) * 0.05 * (1 - t)), { curve: (t) => t });
+    others.forEach((k) => {
+      const o = cubes.get(k);
+      const base = cubeMats[o.userData.player];
+      const hot = withOcclusion(base.clone(), 'cube');
+      hot.emissive.set('#ff3300');
+      hot.color.setScalar(0.5);
+      o.material = hot;
+      tween(1500, (t) => (hot.emissiveIntensity = Math.sin(t * Math.PI) * 0.75), { curve: (t) => t }).then(() => {
+        if (o.material === hot) o.material = base;
+        hot.dispose();
+      });
+    });
+  };
+
+  /* marks in the squares */
+  const [ringC, rx] = canvasOf(128);
+  // alpha maps are read as brightness, so they need a black ground
+  rx.fillRect(0, 0, 128, 128);
+  rx.strokeStyle = '#fff';
+  rx.lineWidth = 6;
+  rx.shadowColor = '#fff';
+  rx.shadowBlur = 16;
+  rx.beginPath();
+  rx.roundRect(17, 17, 94, 94, 18);
+  rx.stroke();
+  const ringTex = new THREE.CanvasTexture(ringC);
+  const [dotC, dx] = canvasOf(64);
+  dx.fillRect(0, 0, 64, 64);
+  dx.translate(32, 32);
+  dx.rotate(Math.PI / 4);
+  dx.fillStyle = '#fff';
+  dx.shadowColor = '#fff';
+  dx.shadowBlur = 5;
+  dx.fillRect(-13, -13, 26, 26);
+  const dotTex = new THREE.CanvasTexture(dotC);
+  const glow = (tex, opacity) =>
+    new THREE.MeshBasicMaterial({ alphaMap: tex, color: '#ffcf73', transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
+  const ringMat = glow(ringTex, 0.9);
+  const dotMat = glow(dotTex, 0.6);
+  const flat = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
+  const dotFlat = new THREE.PlaneGeometry(0.32, 0.32).rotateX(-Math.PI / 2);
+  const ringMarks = new THREE.InstancedMesh(flat, ringMat, 400);
+  const dotMarks = new THREE.InstancedMesh(dotFlat, dotMat, 400);
+  const lastMark = new THREE.Mesh(flat, glow(ringTex, 0.5));
+  const cursor = new THREE.Mesh(flat, glow(ringTex, 1));
+  for (const m of [ringMarks, dotMarks]) {
+    m.frustumCulled = false;
+    m.count = 0;
+  }
+  lastMark.visible = cursor.visible = false;
+  scene.add(ringMarks, dotMarks, lastMark, cursor);
+  const fill = (inst, keys) => {
+    const mat4 = new THREE.Matrix4();
+    keys.forEach((k, i) => inst.setMatrixAt(i, mat4.setPosition(cellPos(k, WELL + 0.008))));
+    inst.count = keys.length;
+    inst.instanceMatrix.needsUpdate = true;
+    dirty = true;
+  };
+  /** rings: where the lifted cube can go. dots: where a new cube can go. */
+  const setMarks = ({ rings = [], dots = [] }) => {
+    fill(ringMarks, rings);
+    fill(dotMarks, dots);
+  };
+  const markLast = (key) => {
+    lastMark.visible = !!key;
+    if (key) lastMark.position.copy(cellPos(key, WELL + 0.012));
+    dirty = true;
+  };
+  const setCursor = (key) => {
+    cursor.visible = !!key;
+    if (key) cursor.position.copy(cellPos(key, 0.012));
+    dirty = true;
+  };
+
+  /* the see-through cube under the pointer */
+  const ghost = new THREE.Mesh(cubeGeo);
+  ghost.visible = false;
+  scene.add(ghost);
+  const ghostMats = cubeMats.map((m) => {
+    const g = withOcclusion(m.clone(), 'cube');
+    g.transparent = true;
+    g.opacity = 0.5;
+    return g;
+  });
+  const setGhost = (key, player) => {
+    ghost.visible = !!key;
+    if (key) {
+      ghost.material = ghostMats[player];
+      ghost.position.copy(cellPos(key, REST + 0.05));
+    }
+    dirty = true;
+  };
+
+  /* winning */
+  const sparks = new THREE.Points(
+    new THREE.BufferGeometry(),
+    new THREE.PointsMaterial({ size: 0.28, map: haloTex, color: '#ffd37a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  );
+  sparks.visible = false;
+  sparks.frustumCulled = false;
+  scene.add(sparks);
+  let wonMat = null;
+  const dim = (k) => cubeMats.forEach((m) => m.color.setScalar(k));
+  const celebrate = (line) => {
+    const player = cubes.get(line[0]).userData.player;
+    clearMarks();
+    wonMat = withOcclusion(cubeMats[player].clone(), 'cube');
+    wonMat.emissive.set('#ffffff');
+    wonMat.emissiveMap = cubeMats[player].userData.gold;
+    wonMat.emissiveIntensity = 0;
+    line.forEach((k, i) => {
+      const m = cubes.get(k);
+      m.material = wonMat;
+      tween(900, (t) => {
+        const e = ease.inOut(t);
+        m.position.y = REST + e * 0.95;
+        m.rotation.y = e * Math.PI * 2;
+        setOcc(k, player, 1 - e * 0.8);
+      }, { delay: i * 110, curve: (t) => t });
+    });
+    tween(1200, (t) => {
+      wonMat.emissiveIntensity = t * 1.1;
+      dim(1 - t * 0.62); // the rest of the board steps back
+    });
+    const r = rand(1);
+    const seeds = Array.from({ length: 150 }, (_, i) => {
+      const p = cellPos(line[i % line.length]);
+      return [p.x, p.z, r() * 6.28, 0.4 + r() * 2.2, 2.5 + r() * 5, r() * 0.35];
+    });
+    const buf = new Float32Array(seeds.length * 3);
+    sparks.geometry.setAttribute('position', new THREE.BufferAttribute(buf, 3));
+    sparks.visible = !still;
+    tween(2600, (t) => {
+      seeds.forEach(([x, z, a, out, up, wait], i) => {
+        const u = Math.max(0, (t - wait) / (1 - wait));
+        const e = 1 - (1 - u) ** 3;
+        buf.set(u ? [x + Math.cos(a) * out * e, REST + up * e - u * u * 2.4, z + Math.sin(a) * out * e] : [0, -9, 0], i * 3);
+      });
+      sparks.geometry.attributes.position.needsUpdate = true;
+      sparks.material.opacity = Math.min(1, (1 - t) * 2);
+    }, { delay: 350, curve: (t) => t }).then(() => (sparks.visible = false));
+    if (still) sparks.visible = false;
+  };
+
+  function clearMarks() {
+    setMarks({});
+    markLast(null);
+    setGhost(null);
+    setCursor(null);
+    sparks.visible = false;
+  }
+
+  /* ---------- camera ---------- */
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = !still;
+  controls.dampingFactor = 0.08;
+  controls.minPolarAngle = 0.02;
+  controls.maxPolarAngle = 1.36;
+  controls.minDistance = 7;
+  controls.zoomToCursor = true;
+  controls.screenSpacePanning = false;
+  controls.addEventListener('change', () => (dirty = true));
+  controls.addEventListener('start', () => (flight = null));
+
+  const VIEWS = { table: [-0.3, 0.84], above: [0, 0.02], low: [-0.62, 1.2] };
+  let inset = { top: 0.12, bottom: 0.16 };
+  /** Where the camera has to be for the whole board to fit the screen. */
+  const framing = (view) => {
+    let [az, polar] = VIEWS[view];
+    if (portrait && view === 'table') [az, polar] = [az * 0.4, 0.62]; // squarer and steeper, so it fills a narrow screen
+    const dir = new THREE.Vector3().setFromSphericalCoords(1, polar, az);
+    const target = new THREE.Vector3(0, 0, 0);
+    if (view === 'low') {
+      const mean = new THREE.Vector3();
+      cubes.forEach((m) => mean.add(m.position));
+      if (cubes.size) target.copy(mean.divideScalar(cubes.size)).setY(0);
+      return { target, position: target.clone().addScaledVector(dir, Math.max(13, N * 0.85) * Math.max(1, 1.1 / camera.aspect)) };
+    }
+    const e = N / 2 + (portrait ? 2 : view === 'table' ? 2.5 : 2.3);
+    const up = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), az);
+    const corners = [[-e, -e], [e, -e], [e, e], [-e, e]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+    const probe = camera.clone();
+    let lo = 5;
+    let hi = 160;
+    let shift = 0;
+    for (let i = 0; i < 26; i++) {
+      const d = i < 25 ? (lo + hi) / 2 : hi;
+      let top, bottom, p;
+      target.set(0, 0, 0);
+      shift = 0;
+      // slide the target until the board sits midway between the panels
+      for (let j = 0; j < 6; j++) {
+        target.addScaledVector(up, (shift * Math.tan((camera.fov * Math.PI) / 360) * d) / Math.max(0.35, Math.cos(polar)));
+        probe.position.copy(target).addScaledVector(dir, d);
+        probe.lookAt(target);
+        probe.updateMatrixWorld();
+        p = corners.map((c) => c.clone().project(probe));
+        top = Math.max(...p.map((q) => q.y));
+        bottom = Math.min(...p.map((q) => q.y));
+        shift = inset.bottom - inset.top - (top + bottom) / 2;
+      }
+      const ok = Math.max(...p.map((q) => Math.abs(q.x))) < 0.985 && top - bottom < 2 - 2 * (inset.top + inset.bottom);
+      if (ok) hi = d;
+      else lo = d;
+    }
+    return { target, position: target.clone().addScaledVector(dir, hi) };
+  };
+  let flight = null;
+  const orbitOf = (f) => new THREE.Spherical().setFromVector3(f.position.clone().sub(f.target));
+  const fly = (view, ms = 1100, from) => {
+    const end = framing(view);
+    const b = orbitOf(end);
+    if (still || !ms) {
+      flight = null;
+      controls.target.copy(end.target);
+      camera.position.copy(end.position);
+      dirty = true;
+      return;
+    }
+    const start = from || { target: controls.target.clone(), position: camera.position.clone() };
+    const a = orbitOf(start);
+    a.theta = b.theta + Math.atan2(Math.sin(a.theta - b.theta), Math.cos(a.theta - b.theta));
+    flight = { a, b, t0: start.target.clone(), t1: end.target, start: performance.now(), ms };
+  };
+  const opening = () => {
+    const end = framing('table');
+    const s = orbitOf(end);
+    s.phi = 1.3;
+    s.theta -= 0.85;
+    s.radius *= 0.62;
+    fly('table', 3000, { target: end.target.clone(), position: end.target.clone().add(new THREE.Vector3().setFromSpherical(s)) });
+  };
+
+  const resize = () => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return false;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    controls.maxDistance = 75 / Math.min(1, camera.aspect);
+    const was = portrait;
+    portrait = w / h < 0.95;
+    dirty = true;
+    return was !== portrait;
+  };
+
+  /* ---------- pointing ---------- */
+
+  const ray = new THREE.Raycaster();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WELL);
+  /** The square at a point on the page: the cube drawn there, else the board. */
+  const pick = (x, y) => {
+    const b = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), camera);
+    let best = null;
+    const box = new THREE.Box3();
+    const hit = new THREE.Vector3();
+    const size = new THREE.Vector3(0.9, 0.86, 0.9);
+    cubes.forEach((m, key) => {
+      if (!ray.ray.intersectBox(box.setFromCenterAndSize(m.position, size), hit)) return;
+      const d = hit.distanceTo(camera.position);
+      if (!best || d < best.d) best = { key, d };
+    });
+    if (best) return best.key;
+    if (!ray.ray.intersectPlane(plane, hit)) return null;
+    const c = Math.floor(hit.x + N / 2);
+    const r = Math.floor(hit.z + N / 2);
+    return r >= 0 && c >= 0 && r < N && c < N ? `${r},${c}` : null;
+  };
+
+  /* ---------- frame loop ---------- */
+
+  let slow = 0;
+  let last = 0;
+  const frame = (now) => {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const gap = now - last;
+    last = now;
+    // if the device struggles, draw fewer pixels rather than dropping frames
+    if (gap > 26 && gap < 400) slow++;
+    else slow = Math.max(0, slow - 0.6);
+    if (slow > 45 && ratio > 1) {
+      ratio = Math.max(1, ratio - 0.25);
+      renderer.setPixelRatio(ratio);
+      resize();
+      slow = 0;
+    }
+    if (flight) {
+      const t = Math.min(1, (now - flight.start) / flight.ms);
+      const e = ease.inOut(Math.max(0, t));
+      const { a, b } = flight;
+      const s = new THREE.Spherical(a.radius + (b.radius - a.radius) * e, a.phi + (b.phi - a.phi) * e, a.theta + (b.theta - a.theta) * e);
+      controls.target.lerpVectors(flight.t0, flight.t1, e);
+      camera.position.setFromSpherical(s).add(controls.target);
+      if (t >= 1) flight = null;
+      dirty = true;
+    }
+    controls.update();
+    // keep the board on screen however far it is dragged
+    const lim = N / 2;
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, -lim, lim);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, -lim, lim + 6);
+    controls.target.y = 0;
+    for (const t of [...tweens]) {
+      if (now < t.start) continue;
+      const k = Math.min(1, (now - t.start) / t.ms);
+      t.step(t.curve(k));
+      shadowsDirty = dirty = true;
+      if (k === 1) {
+        tweens.delete(t);
+        t.done();
+      }
+    }
+    const time = now / 1000;
+    if (!still) {
+      const flick = (s) => 0.88 + 0.12 * Math.sin(time * 7.3 + s) * Math.sin(time * 3.1 + s * 2) + 0.05 * Math.sin(time * 17 + s);
+      candles.forEach((c) => {
+        c.mat.uniforms.time.value = time;
+        c.halo.material.opacity = flick(c.seed);
+      });
+      candleLights[0].intensity = 26 * flick(0);
+      candleLights[1].intensity = 20 * flick(7);
+      ringMat.opacity = 0.72 + Math.sin(time * 3.2) * 0.22;
+      dust.rotation.y = time * 0.012;
+      dust.position.y = Math.sin(time * 0.2) * 0.4;
+      if (selected && cubes.get(selected) && !tweens.size) {
+        cubes.get(selected).position.y = REST + 0.62 + Math.sin(time * 2.6) * 0.035;
+        shadowsDirty = true;
+      }
+      dirty = true;
+    } else {
+      candleLights[0].intensity = 90;
+      candleLights[1].intensity = 70;
+    }
+    if (!dirty) return;
+    renderer.shadowMap.needsUpdate = shadowsDirty;
+    renderer.render(scene, camera);
+    dirty = shadowsDirty = false;
+  };
+  resize();
+  requestAnimationFrame(frame);
+
+  return {
+    build, setCubes, place, move, select, refuse, setMarks, markLast, setCursor, setGhost, celebrate,
+    pick, fly, opening, resize,
+    setInset: (i) => (inset = i),
+    stats: () => ({ ratio, ...renderer.info.render, textures: renderer.info.memory.textures })
+  };
+}

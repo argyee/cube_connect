@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube Connect 3D board</title>
+<meta name="claude:search" content="A playable 3D prototype of the Cube Connect board: a walnut and brass game table lit by candles, with enamel cubes carved with an emblem for each player. Orbit and zoom the board, place and move cubes by the real connection rule, switch between the 20x20, 12x12 and 10x10 boards and 2 to 6 players, and watch a winning line light up.">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:Cinzel;font-weight:400 900;font-display:swap;src:url(cinzel-latin.woff2) format("woff2")}
+@font-face{font-family:Alegreya;font-weight:400 900;font-display:swap;src:url(alegreya-latin.woff2) format("woff2")}
+:root{color-scheme:dark;--night:#0c0805;--leather:#26190f;--deep:#170f09;--gold:#e3b75b;--gold-bright:#f6d98c;--seal:#ddb05a;--seal-ink:#2b1a06;--frame:#5d4520;--bone:#efe3c8;--soft:#c9b993;--pc:#3b82f6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--night);color:var(--bone);font:400 17px/1.4 Alegreya,Georgia,serif;font-variant-numeric:lining-nums;-webkit-tap-highlight-color:transparent}
+::selection{background:var(--gold);color:var(--seal-ink)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab;opacity:0;transition:opacity 1.2s}
+canvas.ready{opacity:1}canvas:active{cursor:grabbing}canvas.can{cursor:pointer}
+.shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 50%,transparent 55%,rgba(6,3,1,.62) 100%)}
+.ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:14px 16px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+h1{margin:0;display:flex;align-items:center;gap:10px;font:900 22px/1 Cinzel,Georgia,serif;letter-spacing:.04em;color:var(--gold);text-shadow:0 2px 6px #000}
+h1 img{width:44px;height:44px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.7))}
+.players{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.players li{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border:1px solid var(--frame);border-radius:6px;background:rgba(18,11,6,.86);line-height:1.1;transition:border-color .25s,background .25s}
+.players b{font-weight:800;font-size:15px;display:block}
+.players small{font-size:13px;color:var(--soft)}
+.players canvas{all:unset;width:30px;height:30px;border-radius:5px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 2px 4px rgba(0,0,0,.6)}
+.players .on{border-color:var(--gold);background:#33220f;box-shadow:inset 0 0 0 1px rgba(227,183,91,.35)}
+.bottom{display:flex;flex-direction:column;align-items:center;gap:10px}
+.say{margin:0;padding:6px 18px;border-radius:6px;background:rgba(12,8,5,.8);font-size:18px;text-align:center;text-wrap:balance}
+.say.warn{color:#ffcfb8;background:rgba(59,26,16,.92)}
+.say.win{font:900 clamp(22px,5vw,32px)/1.15 Cinzel,Georgia,serif;letter-spacing:.04em;color:var(--gold-bright);padding:10px 26px}
+.bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+button{font:700 13px/1 Cinzel,Georgia,serif;letter-spacing:.06em;color:var(--bone);background:linear-gradient(#2f2014,#20140b);border:1px solid var(--frame);border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(227,183,91,.12),0 3px 8px rgba(0,0,0,.5);transition:color .15s,border-color .15s,background .15s}
+button:hover{color:#fff8e6;border-color:#8c6a30}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}
+canvas#board:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
+.seg{display:flex;border:0;margin:0;padding:0}
+.seg button{border-radius:0;margin-left:-1px;flex:1}
+.seg button:first-of-type{border-radius:6px 0 0 6px;margin:0}.seg button:last-of-type{border-radius:0 6px 6px 0}
+button[aria-pressed=true]{background:linear-gradient(#edc878,#cf9f48);color:var(--seal-ink);border-color:#8c6a30}
+.setup{position:fixed;right:16px;bottom:74px;width:min(330px,calc(100vw - 32px));padding:18px;border:1px solid var(--frame);border-radius:10px;background:var(--deep);box-shadow:inset 0 0 0 3px var(--deep),inset 0 0 0 4px rgba(227,183,91,.3),0 14px 40px rgba(0,0,0,.7);pointer-events:auto;display:grid;gap:16px}
+.setup[hidden]{display:none}
+.setup .label{display:block;font:700 13px/1 Cinzel,Georgia,serif;letter-spacing:.08em;color:var(--gold);margin-bottom:8px}
+.setup .seg button{padding:0 4px}
+#count button,#size small{font-family:Alegreya,Georgia,serif}
+#count button{font-size:17px;font-weight:800}
+#size button{min-height:52px}#size small{display:block;margin-top:5px;font-size:13px;font-weight:400;letter-spacing:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair button{padding:0 6px}
+.wait{position:fixed;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;transition:opacity .5s;font-size:18px;padding:24px}
+.wait.gone{opacity:0}
+@media(max-width:640px){
+ .ui{padding:10px}h1{font-size:17px}h1 img{width:34px;height:34px}
+ .top{gap:8px}.players{gap:5px;width:100%}.players li{padding:4px 8px 4px 5px;gap:6px}.players canvas{width:24px;height:24px}
+ .players b{font-size:14px}.say{font-size:16px;padding:5px 12px}
+ .bar button{padding:0 11px}.bar{gap:6px;flex-wrap:nowrap}
+ .setup{right:10px;left:10px;width:auto;bottom:66px}
+}
+@media(max-width:640px){.players{display:grid;grid-template-columns:repeat(3,1fr)}.players[data-n="2"]{grid-template-columns:repeat(2,1fr)}.players[data-n="4"]{grid-template-columns:repeat(4,1fr)}.players:is([data-n="4"],[data-n="5"],[data-n="6"]) small{font-size:0}.players:is([data-n="4"],[data-n="5"],[data-n="6"]) small i{font-size:14px}}
+small i{font-style:normal}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="board" tabindex="0" role="application" aria-label="Game board. Arrow keys move between squares, Enter places or moves a cube." aria-describedby="say"></canvas>
+<div class="shade"></div>
+<p class="wait" id="wait">Setting the table…</p>
+<div class="ui">
+  <header class="top">
+    <h1><img src="logo.webp" alt="">Cube Connect</h1>
+    <ul class="players" id="players"></ul>
+  </header>
+  <div class="bottom">
+    <p class="say" id="say" role="status"></p>
+    <div class="bar">
+      <button id="undo">Undo</button>
+      <div class="seg" id="view" role="group" aria-label="Camera"><button data-v="table">Table</button><button data-v="above">Above</button><button data-v="low">Close</button></div>
+      <button id="open" aria-expanded="false" aria-controls="setup">Setup</button>
+    </div>
+  </div>
+</div>
+<section class="setup" id="setup" aria-label="Setup" hidden>
+  <div><span class="label">Board</span><div class="seg" id="size" role="group" aria-label="Board size">
+    <button data-n="20">Classic<small>20×20</small></button><button data-n="12">Quick<small>12×12</small></button><button data-n="10">Blitz<small>10×10</small></button></div></div>
+  <div><span class="label">Players</span><div class="seg" id="count" role="group" aria-label="Number of players"><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button></div></div>
+  <div class="pair"><button id="empty">Empty board</button><button id="deal">Mid-game</button></div>
+  <button id="win">Show a winning line</button>
+</section>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const say = (text, kind = '') => { $('say').textContent = text; $('say').className = 'say ' + kind; };
+const fail = (text) => { $('wait').textContent = text; $('say').hidden = true; };
+
+let lib;
+try { lib = await import('./board3d.js'); }
+catch (e) { fail('The 3D engine could not load. Check your connection and reload the page.'); throw e; }
+const { createBoard3D, PLAYERS, drawEmblem } = lib;
+
+/* ---------- rules, matching shared/rules in the game (no spells here) ---------- */
+const LINE = 4;
+const CUBES = { 20: 14, 12: 6, 10: 5 };
+const K = (r, c) => r + ',' + c;
+const around = (key) => { const [r, c] = key.split(',').map(Number); return [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < g.size && b < g.size).map(([a, b]) => K(a, b)); };
+const without = (board, key) => { const b = { ...board }; delete b[key]; return b; };
+const groups = (board) => {
+  const seen = new Set(), out = [];
+  for (const start of Object.keys(board)) {
+    if (seen.has(start)) continue;
+    const set = [start]; seen.add(start);
+    for (const k of set) for (const n of around(k)) if (board[n] !== undefined && !seen.has(n)) { seen.add(n); set.push(n); }
+    out.push(set);
+  }
+  return out.sort((a, b) => b.length - a.length);
+};
+const open = (board) => [...new Set(Object.keys(board).flatMap(around))].filter((k) => board[k] === undefined);
+const spots = () => Object.keys(g.board).length ? open(g.board) : [];
+const lineAt = (board, key, p) => {
+  const [r, c] = key.split(',').map(Number);
+  for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const line = [key];
+    for (let i = 1; board[K(r + dr * i, c + dc * i)] === p; i++) line.push(K(r + dr * i, c + dc * i));
+    for (let i = 1; board[K(r - dr * i, c - dc * i)] === p; i++) line.unshift(K(r - dr * i, c - dc * i));
+    if (line.length >= LINE) return line;
+  }
+  return null;
+};
+
+/* ---------- the game on the table ---------- */
+let g = { size: 20, n: 4, board: {}, left: [], turn: 0, won: null };
+let past = [], picked = null, spot = null, busy = false, view = 'table', run = 0;
+
+const deal = (seed) => {
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const per = CUBES[g.size], mid = g.size / 2, target = Math.max(2, per - (per > 8 ? 4 : 1));
+  g.left = Array(g.n).fill(per); g.board = { [K(mid, mid)]: 0 }; g.left[0]--; g.turn = 0; g.won = null;
+  for (let i = 0; i < g.n * target * 8; i++) {
+    const p = i % g.n;
+    if (per - g.left[p] >= target) continue;
+    // lean towards squares with some neighbours, so it grows like a real game
+    const list = open(g.board).flatMap((k) => Array(around(k).filter((n) => g.board[n] !== undefined).length === 2 ? 3 : 1).fill(k));
+    const k = list[Math.floor(r() * list.length)];
+    if (!k) break;
+    const b = { ...g.board, [k]: p };
+    if (!lineAt(b, k, p)) { g.board = b; g.left[p]--; }
+  }
+};
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let table;
+try {
+  await Promise.race([Promise.all([document.fonts.load('700 40px Cinzel'), document.fonts.load('800 40px Alegreya')]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+  await new Promise((r) => setTimeout(r, 30));
+  table = createBoard3D($('board'), { lite: matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 500, still: reduce });
+} catch (e) { fail('This browser could not start 3D graphics (WebGL 2). Try another browser or device.'); throw e; }
+
+const chips = () => {
+  $('players').dataset.n = g.n;
+  $('players').replaceChildren(...g.left.map((left, p) => {
+    const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div');
+    c.width = c.height = 90;
+    const x = c.getContext('2d'); x.fillStyle = PLAYERS[p].color; x.fillRect(0, 0, 90, 90);
+    x.save(); x.translate(4, 4); drawEmblem(x, PLAYERS[p].emblem, 82); x.restore();
+    const b = document.createElement('b'), s = document.createElement('small'), i = document.createElement('i');
+    b.textContent = PLAYERS[p].name; i.textContent = left; s.append(i, left === 1 ? ' cube left' : left ? ' cubes left' : ' in hand');
+    d.append(b, s); li.append(c, d);
+    if ((g.won ? g.board[g.won[0]] : g.turn) === p) { li.className = 'on'; li.setAttribute('aria-current', 'true'); }
+    return li;
+  }));
+};
+const turnText = () => {
+  const who = PLAYERS[g.turn].name;
+  if (picked) return 'Tap a glowing square to set it down.';
+  if (!Object.keys(g.board).length) return `${who} starts. Tap any square.`;
+  return g.left[g.turn] ? `${who}, place a cube touching any other cube.` : `${who}, tap one of your cubes to move it.`;
+};
+const refresh = () => {
+  chips();
+  $('undo').disabled = !past.length;
+  $('undo').hidden = false;
+  for (const b of $('size').children) b.setAttribute('aria-pressed', +b.dataset.n === g.size);
+  for (const b of $('count').children) b.setAttribute('aria-pressed', +b.textContent === g.n);
+  for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === view);
+  if (g.won) { table.setMarks({}); return say(`${PLAYERS[g.board[g.won[0]]].name} connects four!`, 'win'); }
+  say(turnText());
+  table.setMarks(picked ? { rings: open(without(g.board, picked)).filter((k) => k !== picked) } : g.left[g.turn] ? { dots: spots() } : {});
+};
+const copy = () => JSON.parse(JSON.stringify(g));
+const layout = () => {
+  const h = innerHeight, t = document.querySelector('.top').getBoundingClientRect().bottom, b = document.querySelector('.bottom').getBoundingClientRect().top;
+  table.setInset({ top: t / h, bottom: 1 - b / h });
+};
+const lay = (drop) => {
+  run++; busy = false; picked = null; spot = null;
+  table.build({ size: g.size, players: g.left.map((_, i) => i), perPlayer: CUBES[g.size] });
+  table.setCubes(g.board, g.left, { drop });
+  refresh();
+  if (g.won) table.celebrate(g.won);
+};
+const act = async (key) => {
+  if (!key || busy || g.won) return;
+  const mine = g.turn;
+  const finish = async (work, line) => {
+    busy = true; const id = run;
+    if (!line) g.turn = (mine + 1) % g.n;
+    table.setGhost(null); table.setMarks({}); chips();
+    await work;
+    if (id !== run) return;
+    busy = false;
+    if (line) { g.won = line; table.celebrate(line); }
+    refresh();
+  };
+  if (g.left[mine]) {
+    if (g.board[key] !== undefined) return say('That square is taken.', 'warn');
+    if (Object.keys(g.board).length && !spots().includes(key)) return say('A cube must touch another one, side to side.', 'warn');
+    past.push(copy()); g.board[key] = mine; g.left[mine]--;
+    return finish(table.place(key, mine), lineAt(g.board, key, mine));
+  }
+  if (picked) {
+    if (key === picked) { picked = null; table.select(null); return refresh(); }
+    if (g.board[key] === undefined) {
+      const rest = without(g.board, picked);
+      if (!open(rest).includes(key)) return say('It has to touch another cube there.', 'warn');
+      past.push(copy()); const from = picked; picked = null; g.board = { ...rest, [key]: mine };
+      return finish(table.move(from, key), lineAt(g.board, key, mine));
+    }
+  }
+  if (g.board[key] === undefined) return;
+  if (g.board[key] !== mine) return say(`That cube belongs to ${PLAYERS[g.board[key]].name}.`, 'warn');
+  const parts = groups(without(g.board, key));
+  if (parts.length > 1) { table.refuse(key, parts.slice(1).flat()); return say('That cube holds the others together, so it has to stay.', 'warn'); }
+  picked = key; table.select(key); refresh();
+};
+/* Fills in a row for one player, to show how a win looks. */
+const showWin = async () => {
+  if (g.won || Object.keys(g.board).length < 4) { deal(41); lay(false); }
+  let best = null;
+  for (let p = 0; p < g.n; p++) for (let r = 0; r < g.size; r++) for (let c = 0; c < g.size; c++) for (const [dr, dc] of [[0, 1], [1, 0]]) {
+    const cells = Array.from({ length: LINE }, (_, i) => K(r + dr * i, c + dc * i));
+    if (r + dr * 3 >= g.size || c + dc * 3 >= g.size || cells.some((k) => g.board[k] !== undefined && g.board[k] !== p)) continue;
+    const own = cells.filter((k) => g.board[k] === p).length;
+    if (own && (!best || own > best.own)) best = { p, own, cells };
+  }
+  if (!best) return;
+  if (picked) { table.select(null); picked = null; }
+  past.push(copy()); busy = true; const id = run;
+  table.setMarks({}); table.setGhost(null); say(`${PLAYERS[best.p].name} is about to finish a row…`);
+  for (const k of best.cells) {
+    if (g.board[k] !== undefined) continue;
+    g.board[k] = best.p; g.left[best.p] = Math.max(0, g.left[best.p] - 1);
+    await table.place(k, best.p);
+    if (id !== run) return;
+  }
+  busy = false; g.won = best.cells; table.celebrate(g.won); refresh();
+};
+
+/* ---------- controls ---------- */
+const board = $('board');
+let down = null;
+board.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; closeSetup(); });
+board.addEventListener('pointerup', (e) => {
+  if (down && e.isPrimary && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7) { table.setCursor(null); spot = null; act(table.pick(e.clientX, e.clientY)); }
+  else if (down) { view = ''; for (const b of $('view').children) b.setAttribute('aria-pressed', false); }
+  down = null;
+});
+board.addEventListener('pointercancel', () => (down = null));
+board.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || e.buttons) return;
+  const k = busy || g.won ? null : table.pick(e.clientX, e.clientY);
+  const canPlace = k && g.left[g.turn] && g.board[k] === undefined && (!Object.keys(g.board).length || spots().includes(k));
+  const canDrop = k && picked && k !== picked && open(without(g.board, picked)).includes(k);
+  table.setGhost(canPlace || canDrop ? k : null, g.turn);
+  board.classList.toggle('can', !!(canPlace || canDrop || (k && !g.left[g.turn] && g.board[k] === g.turn)));
+});
+board.addEventListener('pointerleave', () => table.setGhost(null));
+board.addEventListener('keydown', (e) => {
+  const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (step) {
+    const [r, c] = spot ? spot.split(',').map(Number) : [g.size / 2 - step[0], g.size / 2 - step[1]];
+    const lim = (v) => Math.min(g.size - 1, Math.max(0, v));
+    spot = K(lim(r + step[0]), lim(c + step[1])); table.setCursor(spot);
+    const [a, b] = spot.split(',').map(Number), who = g.board[spot];
+    say(`${String.fromCharCode(65 + b)}${a + 1}, ${who === undefined ? 'empty' : PLAYERS[who].name}`);
+  } else if (e.key === 'Enter' || e.key === ' ') act(spot);
+  else if (e.key === 'Escape' && picked) act(picked);
+  else return;
+  e.preventDefault();
+});
+const closeSetup = () => { $('setup').hidden = true; $('open').setAttribute('aria-expanded', false); };
+$('open').onclick = () => { $('setup').hidden = !$('setup').hidden; $('open').setAttribute('aria-expanded', !$('setup').hidden); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('setup').hidden) { closeSetup(); $('open').focus(); } });
+$('undo').onclick = () => { if (!past.length) return; const same = past[past.length - 1]; g = past.pop(); if (same) { run++; busy = false; picked = null; table.build({ size: g.size, players: g.left.map((_, i) => i), perPlayer: CUBES[g.size] }); table.setCubes(g.board, g.left); refresh(); } };
+$('view').onclick = (e) => { if (!e.target.dataset.v) return; view = e.target.dataset.v; layout(); table.fly(view); for (const b of $('view').children) b.setAttribute('aria-pressed', b === e.target); };
+const fresh = (seed) => { past = []; if (seed) deal(seed); else Object.assign(g, { board: {}, left: Array(g.n).fill(CUBES[g.size]), turn: 0, won: null }); lay(true); view = 'table'; layout(); table.fly('table', 900); refresh(); };
+let seed = 7;
+$('size').onclick = (e) => { const b = e.target.closest('button'); if (b) { g.size = +b.dataset.n; fresh(++seed); } };
+$('count').onclick = (e) => { const b = e.target.closest('button'); if (b) { g.n = +b.textContent; fresh(++seed); } };
+$('empty').onclick = () => { fresh(0); closeSetup(); };
+$('deal').onclick = () => { fresh(++seed); closeSetup(); };
+$('win').onclick = () => { closeSetup(); showWin(); };
+let timer;
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (table.resize()) lay(false); layout(); if (view) table.fly(view, 0); }, 80); });
+
+const start = (saved) => {
+  if (saved?.g) { g = saved.g; past = saved.past || []; seed = saved.seed || seed; }
+  else deal(7);
+  lay(!saved?.g);
+  layout();
+  if (saved?.g) table.fly('table', 0); else table.opening();
+  requestAnimationFrame(() => requestAnimationFrame(() => { board.classList.add('ready'); $('wait').classList.add('gone'); }));
+};
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ g, past: past.slice(-20), seed }));
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+if (location.hostname === '127.0.0.1') window.__t = table; // for local checks
+</script>
+</body>
+</html>
