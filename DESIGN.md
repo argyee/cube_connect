@@ -399,7 +399,7 @@ A 40×22px pill groove (#0b0704, inset shadow, 1px #4a3819 ring) with a 16px #6b
 A slab positioned under its tool (options, emotes), 16px padding, z 50. Rows are Body small in Bone with a Soft Bone `small` note and a switch on the right. Emotes are 1.75rem glyphs that scale to 1.2 with a faint gold wash on hover.
 
 ### Player chip
-Who is playing and whose turn it is. #140d08 body, 1px Well Brown border, 6px radius; a 16px bevelled piece in the player colour, then the name (Name type) and a sub line (cube count or "Moving", 0.75rem). A 6px Ready Green dot marks a connected online player. **Current turn:** Bone text, border and 1px ring in the player colour, a gradient of 30% to 14% of the player colour over leather, and a soft drop shadow in that colour. **Out:** 45% opacity. Mana orbs sit under the name in Arcane games.
+Who is playing and whose turn it is. #140d08 body, 1px Well Brown border, 6px radius; the front of that player's cube (26px, their colour with its emblem, drawn from `board3d/emblems.js`), then the name (Name type) and a sub line (cube count or "Moving", 0.75rem). A 6px Ready Green dot marks a connected online player. **Current turn:** Bone text, border and 1px ring in the player colour, a gradient of 30% to 14% of the player colour over leather, and a soft drop shadow in that colour. **Out:** 45% opacity. Mana orbs sit under the name in Arcane games.
 
 ### Turn timer
 A chip-shaped well (#140d08, Well Brown border) with a lucide timer icon in Candle Gold, seconds in Alegreya, and a 7rem by 4px track filled #c99a42 to #f1d28a, draining linearly. Low time swaps the border to #7a2e1a, the fill and icon to Ember, and the seconds to #ffb08f.
@@ -413,11 +413,16 @@ A chip-shaped well (#140d08, Well Brown border) with a lucide timer icon in Cand
 ### Turn messages and victory line
 A message strip under the header: Body small in Soft Bone on rgba(10,6,3,0.5) with a 16% gold border and a Candle Gold icon. The error variant uses #ffd9cc on #2e100a with a #7a2e1a border and an Ember icon. The victory line is centred Victory type in the winner's colour at brightness 1.25, followed by the rematch panel (status in Soft Bone, then the seal plaque).
 
-### The play board
-A walnut board on a slab. **Grid:** Board Ground gaps, a 4px Board Frame border, a 1px 40% gold ring outside, 14px radius, a deep drop shadow. **Cell:** a recessed Board Square at 8px, hover #2a1d12. **Move target:** an inset 2px ring at 55% gold. **Drag over:** legal squares wash to 35% gold with a copy cursor, illegal ones turn #2e100a. **Piece:** the cell takes the pure player colour with the bevel shadow and brightens 10% on hover. **Selected:** a 2px Bright Gold ring with a soft gold glow, raised above its neighbours. **Axes:** Alegreya 700 in Axis Gold, lining tabular figures. The how-to-play diagrams reuse the same grid, cell and piece classes.
+### The simple board
+Shown only when a device can't draw the 3D table (`GameBoard.jsx`). A walnut board on a slab. **Grid:** Board Ground gaps, a 4px Board Frame border, a 1px 40% gold ring outside, 14px radius, a deep drop shadow. **Cell:** a recessed Board Square at 8px, hover #2a1d12. **Move target:** an inset 2px ring at 55% gold. **Drag over:** legal squares wash to 35% gold with a copy cursor, illegal ones turn #2e100a. **Piece:** the cell takes the pure player colour with the bevel shadow and brightens 10% on hover. **Selected:** a 2px Bright Gold ring with a soft gold glow, raised above its neighbours. **Axes:** Alegreya 700 in Axis Gold, lining tabular figures. The how-to-play diagrams reuse the same grid, cell and piece classes.
 
-### The 3D board
-The same board in three.js: the texture paints a #2a1c10 walnut ground, a #3b2a14 frame, and recessed squares graded #0d0805 to #1a110a to #22170d with a 1.5px gold stroke at 12%; axis numbers are painted in Axis Gold Alegreya 700. Pieces keep the player colours.
+### The table (2D and 3D)
+Both views are one three.js scene, `client/src/components/board3d/table.js`: a carved oak board with brass corners on a candlelit tavern table, each player's unused cubes in a felt-lined tray, and a dim, out-of-focus room behind. 2D looks straight down through a long lens, so squares are square; 3D sits across the table, with a Close-up tool. Switching flies the camera.
+- **Cubes:** the pure player colour with steel corners and a bone emblem per player (compass, shield, dragon, sun, moon, rose), so players are told apart without colour.
+- **Marks:** small gold diamonds on squares you can place on, gold rings for moves, spell-coloured bands on targets, a yellow band on cubes that would be cut off, and other players' picks, drags and pings in their colour with a name tag.
+- **Light, not discs:** candle glows are soft gradients. Nothing in the background has a hard bright edge.
+- **Phones:** heavier emblems, fewer pixels and particles; the camera frames the cubes and moves only when they near the edge.
+- **Reduced motion:** no camera flights, flicker, shake or particles; cubes and spells appear in place.
 
 ### In-play state rings (the State Ring Exception)
 - **Spell target:** a 3px ring and 14px glow in the spell's colour, pulsing 55% to 100% over 900ms.

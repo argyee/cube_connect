@@ -22,7 +22,7 @@ Played in the browser at cube.aurorra.app, on phones and laptops; mobile is goin
 
 ## Capabilities and Constraints
 - Modes: Play Locally (hot-seat), Create Online Room, Join Room (code), Rejoin Last Room.
-- Settings: 2-6 players, 8-20 cubes each, 4/5/6 in a row, turn timer, Quick and Blitz game modes, 2D and 3D board views.
+- Settings: 2-6 players, 8-20 cubes each, 4/5/6 in a row, turn timer, Quick and Blitz game modes, 2D and 3D views of one candlelit 3D table (devices without WebGL 2 get a simple 2D board).
 - Player colours are fixed: blue, red, green, amber, purple, pink.
 - Spells/powerups (D&D dice theme) are in development.
 - Stack: React + Vite + Tailwind client, Node/Socket.IO server.

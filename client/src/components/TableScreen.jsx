@@ -1,14 +1,21 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import HomeBackdrop from './HomeBackdrop';
+import { loadBoard3D, supportsWebGL } from './BoardViewSwitch';
 
 /** The candlelit game table every pre-game screen sits on. */
-export const TableScreen = ({ children, className = '' }) => (
-  <div className={`cc-table flex items-center justify-center px-4 py-10 ${className}`} role="main">
-    <HomeBackdrop />
-    {children}
-  </div>
-);
+export const TableScreen = ({ children, className = '' }) => {
+  // The game's 3D table downloads while players choose their settings
+  useEffect(() => {
+    if (supportsWebGL()) loadBoard3D().catch(() => {}); // a failed download is tried again when the game starts
+  }, []);
+  return (
+    <div className={`cc-table flex items-center justify-center px-4 py-10 ${className}`} role="main">
+      <HomeBackdrop />
+      {children}
+    </div>
+  );
+};
 
 /** A framed leather panel with a back control and a gold title. */
 export const SetupPanel = ({ title, onBack, children, width = 'max-w-md' }) => (

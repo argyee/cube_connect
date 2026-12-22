@@ -3,11 +3,14 @@ import logger from '../utils/logger';
 
 // Each player picks how they see the board. Both views draw the same game
 // state, so this is only a local preference: it never reaches the server.
+// 2D and 3D are two camera angles on the same 3D table. Devices that can't draw
+// it get the simple board (GameBoard.jsx), which needs no 3D graphics.
 
 const STORAGE_KEY = 'cubeConnectBoardView';
+const SIMPLE_KEY = 'cubeConnectSimpleBoard';
 
-// The 3D board is a separate chunk (three.js is large), fetched only when a
-// player turns it on. Calling this early (on hover) warms the download.
+// The table is a separate chunk (three.js is large). Calling this early, while
+// players are still choosing settings, warms the download.
 export const loadBoard3D = () => import('./board3d/Board3D');
 
 // Checked once: each check creates a WebGL context, and browsers only allow a few
@@ -16,7 +19,8 @@ export const supportsWebGL = () => {
   if (webglSupport !== null) return webglSupport;
   try {
     const canvas = document.createElement('canvas');
-    const gl = window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl'));
+    // three.js needs WebGL 2. Without a graphics card it would crawl, so that counts as a no.
+    const gl = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     webglSupport = !!gl;
     if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
@@ -27,24 +31,47 @@ export const supportsWebGL = () => {
 
 const readView = () => {
   try {
-    return localStorage.getItem(STORAGE_KEY) === '3d' && supportsWebGL() ? '3d' : '2d';
+    return localStorage.getItem(STORAGE_KEY) === '3d' ? '3d' : '2d';
   } catch {
     return '2d';
   }
 };
+const readSimple = () => {
+  try {
+    return localStorage.getItem(SIMPLE_KEY) === 'yes';
+  } catch {
+    return false;
+  }
+};
+const remember = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode: the choice just lasts for this visit
+  }
+};
 
-/** The player's board view ('2d' or '3d'), remembered on this device. 2D is the default. */
+/**
+ * The player's board view ('2d' or '3d'), remembered on this device. 2D is the default.
+ * `simple` is true when this device should get the simple board; `fallBack` turns
+ * that on after the table failed here, and picking 3D tries the table again.
+ */
 export const useBoardView = () => {
   const [view, setViewState] = useState(readView);
+  const [failed, setFailed] = useState(readSimple);
   const setView = useCallback((next) => {
     setViewState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Private mode: the choice just lasts for this visit
+    remember(STORAGE_KEY, next);
+    if (next === '3d') {
+      setFailed(false);
+      remember(SIMPLE_KEY, 'no');
     }
   }, []);
-  return [view, setView];
+  const fallBack = useCallback(() => {
+    setFailed(true);
+    remember(SIMPLE_KEY, 'yes');
+  }, []);
+  return { view, setView, simple: failed || !supportsWebGL(), fallBack };
 };
 
 export const BoardViewToggle = ({ view, onChange }) => {
@@ -56,11 +83,9 @@ export const BoardViewToggle = ({ view, onChange }) => {
       <button
         type="button"
         onClick={() => onChange(value)}
-        onPointerEnter={value === '3d' ? loadBoard3D : undefined}
-        onFocus={value === '3d' ? loadBoard3D : undefined}
         disabled={disabled}
         aria-pressed={active}
-        title={disabled ? 'This device cannot show 3D' : `Show the board in ${label}`}
+        title={disabled ? 'This device cannot show 3D' : value === '2d' ? 'Look straight down at the board' : 'Look across the table'}
       >
         {label}
       </button>
@@ -74,7 +99,7 @@ export const BoardViewToggle = ({ view, onChange }) => {
   );
 };
 
-/** If the 3D board fails to load or crashes, fall back to 2D instead of a blank page. */
+/** If the table fails to load or crashes, the game falls back to the simple board instead of a blank page. */
 export class Board3DBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -86,7 +111,7 @@ export class Board3DBoundary extends React.Component {
   }
 
   componentDidCatch(error) {
-    logger.error('Board3D', 'The 3D board failed; switching back to 2D', error);
+    logger.error('Board3D', 'The 3D table failed; switching to the simple board', error);
     this.props.onError && this.props.onError(error);
   }
 

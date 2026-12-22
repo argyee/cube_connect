@@ -46,3 +46,18 @@ export const orderLine = (keys: CubeKey[]): CubeKey[] =>
     const pb = parseCubeKey(b);
     return pa.col - pb.col || pa.row - pb.row;
   });
+
+/**
+ * How a board view gets from what it shows to `next`, one animation at a time.
+ * `burned` lists the cubes Fireball just took: that square may already hold a
+ * new cube. Returns null when the change isn't a single step (a new game, a
+ * random board, moves missed while offline), so the view should redraw itself.
+ */
+export const planBoardChange = (prev: Board, next: Board, burned: CubeKey[] = []): BoardEvent[] | null => {
+  const base: Board = { ...prev };
+  for (const key of burned) delete base[key];
+  const keys = Object.keys(next);
+  if (keys.length === Object.keys(base).length && keys.every((key) => base[key] === next[key])) return [];
+  const steps = diffBoards(base, next);
+  return steps.length ? steps : null;
+};
