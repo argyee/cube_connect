@@ -5,8 +5,12 @@ import { useReducedMotion } from './useReducedMotion';
 
 // How long an effect stays in the list (longer than any effect plays)
 const FX_TTL_MS = 2200;
-// Fireball's impact lands a moment after the cast (the projectile flies in first)
-export const FIREBALL_IMPACT_MS = 280;
+// Fireball's impact lands a moment after the cast (the projectile flies in first).
+// The 3D table's fireball and the sound in sound.js are timed to match.
+export const FIREBALL_IMPACT_MS = 640;
+
+// On the 3D table a cube takes a moment to land, so its sound waits for it
+const LANDING_MS = { place: 640, move: 440, win: 820 };
 
 const SHAKE = { fireball: 6, win: 4 };
 
@@ -15,12 +19,13 @@ let nextId = 1;
 /**
  * Watches the game and turns what happened into effects every board view can
  * play: sounds here, screen shake as a CSS class, and a list of recent events
- * for the particle layer (2D) or the 3D scene.
+ * for the particle layer of the simple board. The 3D table (`onTable`) plays
+ * its own effects and shake, so there only the sounds come from here.
  *
  * Effect: { id, kind, key?, playerId?, owner?, at }
  *   kind: place | move | fireball | frost | haste | ward | thaw | wardEnd | win
  */
-export const useGameFx = ({ board, arcane, winner, winningLine, gameNumber, currentPlayer }) => {
+export const useGameFx = ({ board, arcane, winner, winningLine, gameNumber, currentPlayer, onTable = false }) => {
   const reducedMotion = useReducedMotion();
   const [events, setEvents] = useState([]);
   const [shake, setShake] = useState(null); // { id, amount }
@@ -57,14 +62,19 @@ export const useGameFx = ({ board, arcane, winner, winningLine, gameNumber, curr
 
     // Sounds: one per event, spells over plain moves
     const kinds = new Set(fresh.map(e => e.kind));
-    if (kinds.has('win')) playSound('win');
+    const land = (kind) => {
+      if (onTable && !reducedMotion) setTimeout(() => playSound(kind), LANDING_MS[kind]);
+      else playSound(kind);
+    };
+    if (kinds.has('win')) land('win');
     for (const kind of ['fireball', 'frost', 'haste', 'ward', 'thaw', 'wardEnd']) if (kinds.has(kind)) playSound(kind);
     if (!kinds.has('win')) {
-      if (kinds.has('place')) playSound('place');
-      else if (kinds.has('move')) playSound('move');
+      if (kinds.has('place')) land('place');
+      else if (kinds.has('move')) land('move');
     }
 
     // Screen shake: only for the big hits, and never with reduced motion
+    if (onTable) return;
     if (!reducedMotion) {
       const big = fresh.find(e => SHAKE[e.kind]);
       if (big) {
@@ -74,7 +84,7 @@ export const useGameFx = ({ board, arcane, winner, winningLine, gameNumber, curr
     }
 
     setEvents(prev => [...prev.filter(e => performance.now() - e.at < FX_TTL_MS), ...fresh]);
-  }, [board, arcane, winner, winningLine, gameNumber, currentPlayer, reducedMotion]);
+  }, [board, arcane, winner, winningLine, gameNumber, currentPlayer, reducedMotion, onTable]);
 
   // Drop old effects
   useEffect(() => {

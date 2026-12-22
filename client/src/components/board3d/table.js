@@ -1,28 +1,20 @@
 // Cube Connect: the 3D table. Draws the board, cubes, trays and candles and
-// animates them; it knows nothing about turns or rules (index.html has those).
+// animates them; it knows nothing about turns or rules (followGame.js turns the
+// game's state into calls here, Board3D.jsx handles pointers and React).
+// Players are numbers here: their cube design's place in CUBE_LOOKS.
 // Every surface is generated here, so there are no image files to load.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createFx } from './fx3d.js';
-
-export const PLAYERS = [
-  { name: 'Blue', color: '#3b82f6', body: '#1c62d8', emblem: 'compass' },
-  { name: 'Red', color: '#ef4444', body: '#c81d1f', emblem: 'shield' },
-  { name: 'Green', color: '#22c55e', body: '#12913d', emblem: 'dragon' },
-  { name: 'Amber', color: '#f59e0b', body: '#ffb300', emblem: 'sun', ink: '#4a2200' },
-  { name: 'Purple', color: '#8b5cf6', body: '#6a35d8', emblem: 'moon' },
-  { name: 'Pink', color: '#ec4899', body: '#d92a83', emblem: 'rose' }
-];
+import { CUBE_LOOKS, drawEmblem } from './emblems.js';
+import { createFx } from './tableFx.js';
 
 const CUBE = 0.84;
 const WELL = -0.1; // floor of a square, below the top of the board
 const REST = WELL + CUBE / 2;
 const TABLE = -0.95;
 const TRAY_REST = TABLE + 0.1 + CUBE / 2;
-
-const DRAGON = 'M455 173L451 180L451 187L463 217L487 257L507 283L513 288L523 291L600 299L618 323L621 333L620 336L580 313L470 295L413 278L337 242L283 203L273 204L268 213L276 230L297 254L328 283L365 310L440 343L453 345L477 341L481 343L479 353L481 357L520 365L527 368L528 373L523 375L483 372L420 359L380 345L373 347L374 353L381 363L424 393L450 404L497 413L493 417L477 419L424 417L447 437L463 446L480 449L520 448L529 450L531 453L517 467L512 487L514 507L523 524L533 531L547 528L549 530L542 540L524 550L521 553L524 557L547 560L593 549L630 548L657 552L690 562L723 577L730 587L729 610L733 612L753 600L774 583L792 563L793 555L783 554L760 561L757 557L757 544L753 541L743 540L723 547L720 543L719 530L715 527L697 524L680 515L647 510L646 507L663 499L690 500L710 509L733 512L747 521L770 521L774 523L780 536L803 529L823 541L832 533L844 513L864 460L847 426L824 400L817 397L810 399L807 403L809 417L801 423L783 417L763 406L750 393L750 387L756 373L746 360L735 353L697 340L667 322L653 318L620 294L603 292L503 217L467 173L457 172ZM291 317L283 321L273 331L257 334L238 347L234 353L237 367L221 387L218 397L220 403L231 413L232 433L240 444L253 450L273 449L283 458L293 460L300 457L313 445L333 443L341 437L346 430L349 410L362 397L364 383L363 377L353 370L350 363L349 333L333 324L323 328L313 327L303 316L293 316ZM277 346L300 344L316 350L317 357L303 370L293 375L287 372L270 357L271 350L275 347ZM327 366L333 365L337 368L341 390L337 405L330 408L326 407L312 393L309 387L326 367ZM253 369L260 372L275 390L274 397L263 410L253 415L247 407L244 383L247 373L251 370ZM623 386L660 392L686 403L710 430L712 437L707 440L700 438L690 429L657 432L646 430L636 420L633 403L621 390L622 387ZM287 406L300 408L317 423L317 429L313 432L300 435L277 436L268 430L270 420L286 407ZM131 410L120 417L107 434L100 435L87 429L70 439L60 453L66 467L65 477L58 487L43 495L41 503L43 519L57 522L65 530L68 540L63 557L70 567L77 571L93 564L110 568L118 573L121 583L127 585L140 580L150 569L188 543L201 520L223 510L226 493L224 487L209 480L202 467L202 460L210 443L200 428L190 426L173 432L160 430L153 427L147 411L133 409ZM403 443L357 456L320 470L262 500L258 503L260 505L287 499L293 500L294 503L230 537L187 567L167 585L140 617L121 653L127 654L160 636L171 637L172 643L161 687L160 727L170 771L183 802L203 830L247 867L273 880L313 892L323 892L333 884L377 894L417 894L443 890L485 877L532 857L545 847L483 855L440 851L424 847L421 843L423 830L427 827L477 835L510 833L540 828L564 820L597 804L624 780L620 778L580 791L550 795L497 789L447 766L420 744L407 748L400 745L389 727L382 700L380 687L367 703L362 687L365 640L376 610L407 566L413 565L417 573L420 572L450 539L490 510L492 503L490 501L483 500L453 510L417 527L387 546L361 567L326 610L316 630L307 661L304 687L307 713L317 744L330 771L357 804L383 824L406 837L410 843L393 840L367 828L337 806L315 783L298 757L286 727L280 697L279 660L277 655L267 665L253 687L227 741L223 740L222 730L231 690L248 650L278 607L306 577L340 548L383 522L427 502L484 483L493 477L495 467L490 463L463 461L423 441L403 443ZM120 452L137 450L157 455L172 467L182 483L184 503L177 523L163 538L147 547L123 548L100 537L90 527L81 510L81 493L87 477L100 463L117 453ZM807 456L817 460L822 467L822 477L816 477L801 463L800 460L805 457ZM631 623L623 630L620 650L613 660L587 668L573 657L563 657L531 683L526 693L539 710L540 720L527 741L507 746L499 750L492 763L493 773L527 779L557 775L561 770L573 737L590 716L617 699L653 690L683 697L708 713L723 740L725 773L719 790L709 807L687 825L653 836L607 831L590 842L549 870L546 873L547 878L553 880L577 866L587 865L613 873L619 897L623 902L660 898L667 890L672 870L680 864L703 855L730 868L762 843L767 833L752 817L756 800L767 783L790 776L799 767L802 733L797 729L770 726L754 700L757 690L773 670L767 660L743 643L733 645L713 658L690 654L678 647L673 623L660 620L633 622ZM132 693L117 694L108 707L108 713L120 723L120 737L118 747L106 760L105 770L112 787L117 788L130 785L137 787L145 797L149 807L150 817L157 822L167 822L170 817L148 780L141 760L136 730L139 693L137 691L133 693Z';
 
 /* ---------- small helpers ---------- */
 
@@ -186,142 +178,6 @@ const makeWood = (bake, { dark, mid, light, span, planks = 0, fine = 0, lo, hi, 
     normalMap: bake(NORMAL, { src: map, px, strength, pick: new THREE.Vector4(0, 0, 0, 1) }, size),
     roughnessMap: bake(ROUGH, { src: map, lo, hi }, size)
   };
-};
-
-/* ---------- the emblems carved into the cubes ---------- */
-
-// Each is drawn white on clear, in a box from -0.5 to 0.5.
-const star = (x, points, outer, inner, turn = 0) => {
-  x.beginPath();
-  for (let i = 0; i < points * 2; i++) {
-    const a = turn - Math.PI / 2 + (i * Math.PI) / points;
-    const r = i % 2 ? inner : outer;
-    x.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  x.closePath();
-  x.fill();
-};
-const disc = (x, r, cx = 0, cy = 0) => {
-  x.beginPath();
-  x.arc(cx, cy, r, 0, 7);
-  x.fill();
-};
-const cut = (x, draw) => {
-  x.save();
-  x.globalCompositeOperation = 'destination-out';
-  draw();
-  x.restore();
-};
-const EMBLEMS = {
-  compass(x) {
-    disc(x, 0.31);
-    cut(x, () => disc(x, 0.262));
-    cut(x, () => star(x, 4, 0.47, 0.115));
-    star(x, 4, 0.25, 0.06, Math.PI / 4);
-    cut(x, () => star(x, 4, 0.46, 0.105));
-    star(x, 4, 0.44, 0.075);
-    cut(x, () => disc(x, 0.028));
-  },
-  shield(x) {
-    const shape = (s) => {
-      x.save();
-      x.scale(s, s);
-      x.beginPath();
-      x.moveTo(0, -0.42);
-      x.quadraticCurveTo(0.16, -0.31, 0.36, -0.32);
-      x.bezierCurveTo(0.38, 0.05, 0.27, 0.29, 0, 0.44);
-      x.bezierCurveTo(-0.27, 0.29, -0.38, 0.05, -0.36, -0.32);
-      x.quadraticCurveTo(-0.16, -0.31, 0, -0.42);
-      x.fill();
-      x.restore();
-    };
-    shape(1);
-    cut(x, () => shape(0.78));
-    // the many-sided die on the crest's shield
-    x.save();
-    x.translate(0, -0.01);
-    star(x, 3, 0.235, 0.205, 0);
-    cut(x, () => {
-      x.lineWidth = 0.026;
-      x.lineJoin = 'round';
-      x.beginPath();
-      const v = (r, d) => [Math.cos((d * Math.PI) / 180) * r, Math.sin((d * Math.PI) / 180) * r];
-      const inner = [-90, 30, 150].map((d) => v(0.125, d));
-      const outer = [-90, -30, 30, 90, 150, 210].map((d) => v(0.25, d));
-      inner.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...p));
-      x.closePath();
-      [[0, 0], [0, 1], [0, 5], [1, 1], [1, 2], [1, 3], [2, 3], [2, 4], [2, 5]].forEach(([a, b]) => {
-        x.moveTo(...inner[a]);
-        x.lineTo(...outer[b]);
-      });
-      x.stroke();
-    });
-    x.restore();
-  },
-  dragon(x) {
-    x.save();
-    x.scale(0.00104, 0.00104);
-    x.translate(-462, -540);
-    x.fill(new Path2D(DRAGON), 'evenodd');
-    x.restore();
-  },
-  sun(x) {
-    star(x, 8, 0.45, 0.2);
-    star(x, 8, 0.34, 0.2, Math.PI / 8);
-    cut(x, () => disc(x, 0.205));
-    disc(x, 0.165);
-    cut(x, () => disc(x, 0.105));
-    star(x, 8, 0.088, 0.045);
-  },
-  moon(x) {
-    disc(x, 0.39, -0.03, 0);
-    cut(x, () => disc(x, 0.315, 0.115, -0.055));
-    x.save();
-    x.translate(0.13, -0.06);
-    star(x, 4, 0.215, 0.06);
-    x.restore();
-    x.save();
-    x.translate(0.3, 0.22);
-    star(x, 4, 0.095, 0.028);
-    x.restore();
-  },
-  rose(x) {
-    const petals = (r, size, turn) => {
-      for (let i = 0; i < 5; i++) {
-        const a = turn + (i * Math.PI * 2) / 5;
-        disc(x, size, Math.cos(a) * r, Math.sin(a) * r);
-      }
-    };
-    const veins = (r0, r1, turn) => {
-      x.lineWidth = 0.028;
-      for (let i = 0; i < 5; i++) {
-        const a = turn + (i * Math.PI * 2) / 5;
-        x.beginPath();
-        x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
-        x.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
-        x.stroke();
-      }
-    };
-    const up = -Math.PI / 2;
-    star(x, 5, 0.46, 0.2, Math.PI / 5); // sepals between the petals
-    cut(x, () => petals(0.24, 0.205, up));
-    petals(0.235, 0.178, up);
-    cut(x, () => veins(0.1, 0.5, up + Math.PI / 5));
-    cut(x, () => petals(0.115, 0.118, up + Math.PI / 5));
-    petals(0.108, 0.092, up + Math.PI / 5);
-    cut(x, () => disc(x, 0.082));
-    disc(x, 0.055);
-  }
-};
-
-export const drawEmblem = (ctx, id, size) => {
-  // on its own layer, because the emblems are partly cut out
-  const [layer, x] = canvasOf(Math.ceil(size));
-  x.translate(size / 2, size / 2);
-  x.scale(size, size);
-  x.fillStyle = x.strokeStyle = '#fff';
-  EMBLEMS[id](x);
-  ctx.drawImage(layer, 0, 0);
 };
 
 /** Colour, height and metal/roughness maps for one player's cubes. */
@@ -650,7 +506,11 @@ const FRAME_OUT = BAND + 1.44;
 
 /* ---------- the board ---------- */
 
-export function createBoard3D(canvas, { lite = false, still = false } = {}) {
+/**
+ * lite: a phone or tablet (fewer pixels and particles). bold: heavier emblems, for small squares.
+ * still: reduced motion. onStruggle: called once if the device can't keep up even at the lowest quality.
+ */
+export function createTable(canvas, { lite = false, bold = lite, still = false, onStruggle, onDraw } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.2;
@@ -659,6 +519,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   renderer.shadowMap.autoUpdate = false;
   let ratio = Math.min(window.devicePixelRatio || 1, lite ? 1.75 : 2);
   renderer.setPixelRatio(ratio);
+  let dead = false;
+  let raf = 0;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#000');
@@ -781,8 +643,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   walnut.map.repeat.set(1, 1);
 
   const cubeGeo = makeCubeGeometry();
-  const cubeMats = PLAYERS.map((p, i) => {
-    const { map, normalMap, mr, gold } = makeCubeMaps(bake, p, lite ? 384 : 512, i, lite);
+  const cubeMats = CUBE_LOOKS.map((p, i) => {
+    const { map, normalMap, mr, gold } = makeCubeMaps(bake, p, lite ? 384 : 512, i, bold);
     const m = withOcclusion(
       new THREE.MeshPhysicalMaterial({
         map, normalMap, roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: 1,
@@ -1022,7 +884,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   const mood = { flare: 0, hush: 0, shake: 0 };
   const flare = (power, ms) => tween(ms, (t) => (mood.flare = power * Math.sin(Math.min(1, t * 1.02) * Math.PI)), { curve: (t) => t, quiet: true });
   const shake = (amount) => still || (mood.shake = Math.max(mood.shake, amount));
-  const fx = createFx({ scene, still, lite, tween, noise: NOISE, size: CUBE, floor: WELL, rest: REST, cubeGeo, cellPos, flare, shake });
+  const fx = createFx({ scene, still, lite, tween, noise: NOISE, size: CUBE, floor: WELL, rest: REST, cubeGeo, flare, shake });
 
   const setOcc = (key, player, amount) => {
     const [r, c] = key.split(',').map(Number);
@@ -1032,7 +894,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     occData[i + 3] = amount * 255;
     shared.occ.value.needsUpdate = true;
   };
-  const cubeTint = PLAYERS.map((p) => linear(p.body).toArray());
+  const cubeTint = CUBE_LOOKS.map((p) => linear(p.body).toArray());
 
   const strip = (labels, vertical) => {
     const px = lite ? 72 : 112;
@@ -1080,10 +942,22 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   };
 
   let portrait = false;
+  /** Stops everything that is moving. */
+  const quiet = () => {
+    tweens.clear();
+    fx.clear();
+    Object.assign(mood, { flare: 0, hush: 0, shake: 0 });
+    statuses.clear();
+    hasted = 0;
+    selected = null;
+    held = null;
+    wonMat?.dispose();
+    wonMat = null;
+  };
   /** Builds the table for a board size and a set of players. */
   const build = ({ size, players, perPlayer }) => {
     N = size;
-    tweens.clear();
+    quiet();
     fixed.traverse((o) => o.geometry && o.geometry.dispose());
     scene.remove(fixed);
     fixed = new THREE.Group();
@@ -1092,11 +966,6 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     cubes.clear();
     pools.length = 0;
     clearMarks();
-    fx.clear();
-    Object.assign(mood, { flare: 0, hush: 0, shake: 0 });
-    statuses.clear();
-    hasted = 0;
-    selected = null;
 
     occData = new Uint8Array((N + 2) * (N + 2) * 4);
     shared.occ.value?.dispose();
@@ -1146,7 +1015,9 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     }
 
     // a tray of waiting cubes per player: beside the board, or above and below it on a tall screen
-    const cols = Math.ceil(perPlayer / 2);
+    const across = Math.ceil(players.length / 2);
+    // long rows would run past the board: such a tray shows as many as fit, and stays full until the rest are used
+    const cols = Math.min(Math.ceil(perPlayer / 2), Math.max(2, Math.floor((N + 3 - (across - 1) * 1.15) / across / 0.98)));
     const len = cols * 0.98;
     const off = H + FRAME_OUT + 1.75;
     const sides = [[], []];
@@ -1160,7 +1031,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
         const dir = side ? 1 : -1;
         const at = (u, v) => (portrait ? [s + u, dir * off + v] : [dir * off + v, s + u]);
         addTray(...at(0, 0), ...(portrait ? [len / 2 + 0.08, 1.06] : [1.06, len / 2 + 0.08]));
-        traySlots[p] = Array.from({ length: perPlayer }, (_, k) => {
+        traySlots[p] = Array.from({ length: cols * 2 }, (_, k) => {
           const [x, z] = at((Math.floor(k / 2) - (cols - 1) / 2) * 0.98, (k % 2 ? 0.49 : -0.49) * -dir);
           return new THREE.Vector3(x, TRAY_REST, z);
         });
@@ -1209,9 +1080,9 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
 
   /** Puts every cube where the game says it is. With `drop`, they rain in. */
   const setCubes = (board, left, { drop = false } = {}) => {
+    quiet();
     dim(1);
-    mood.hush = 0;
-    statuses.clear();
+    markLast(null);
     cubeLayer.clear();
     cubes.clear();
     occData.fill(0);
@@ -1238,7 +1109,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     });
     traySlots.forEach((slots, player) => {
       pools[player] = [];
-      for (let k = 0; k < (left[player] || 0); k++) {
+      for (let k = 0; k < Math.min(slots.length, left[player] || 0); k++) {
         const m = newCube(player);
         jitter(m, r);
         m.rotation.y *= 3;
@@ -1251,10 +1122,12 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
 
   // up and over, a short hang above the square, then a proper drop
   const hop = (m, from, to, height, ms, streak) => {
+    const job = (m.userData.job = {}); // a newer move of the same cube takes over
     const spin = m.rotation.y;
     const over = to.clone().setY(Math.max(to.y + 1.15, from.y + height * 0.35));
     let landed = false;
     return tween(ms, (t) => {
+      if (m.userData.job !== job) return;
       const e = ease.inOut(Math.min(1, t / 0.62));
       if (t < 0.62) {
         m.position.lerpVectors(from, over, e);
@@ -1273,6 +1146,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
         landed = true;
         thud(m, to);
       }
+      if (t === 1) m.userData.job = null;
     }, { curve: (t) => t });
   };
 
@@ -1283,13 +1157,19 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     shake(0.035);
     cubes.forEach((o) => {
       const d = o.position.distanceTo(at);
-      if (o === m || d > 1.6 || o === cubes.get(selected)) return;
-      tween(200, (t) => (o.position.y = REST + Math.sin(t * Math.PI) * 0.045 * (1.7 - d)), { curve: (t) => t });
+      if (o === m || d > 1.6 || o === cubes.get(selected) || o.userData.job) return;
+      tween(200, (t) => o.userData.job || o === cubes.get(selected) || (o.position.y = REST + Math.sin(t * Math.PI) * 0.045 * (1.7 - d)), { curve: (t) => t });
     });
   };
 
-  const place = async (key, player) => {
-    const m = pools[player].pop() || newCube(player);
+  /** left: how many cubes the player still has after this one. */
+  const place = async (key, player, left = 0) => {
+    const pool = pools[player];
+    let m = pool.length > left ? pool.pop() : null;
+    if (!m) {
+      m = newCube(player);
+      m.position.copy(pool[pool.length - 1]?.position || new THREE.Vector3(0, 6, 0)).y += CUBE;
+    }
     cubes.set(key, m);
     const to = cellPos(key);
     const dist = m.position.distanceTo(to);
@@ -1300,7 +1180,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   const move = async (from, to) => {
     const m = cubes.get(from);
     const player = m.userData.player;
-    selected = null;
+    if (selected === from) selected = null;
+    if (held?.m === m) held = null;
     cubes.delete(from);
     cubes.set(to, m);
     if (statuses.has(from)) {
@@ -1330,13 +1211,58 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       if (up) fx.puff(cellPos(k), 0.5);
       const player = m.userData.player;
       tween(up ? 340 : 200, (t) => {
-        if (cubes.get(k) !== m) return;
+        if (cubes.get(k) !== m || m.userData.job) return;
         m.position.y = y0 + (y1 - y0) * t;
         m.rotation.x = lean + ((up ? 0.16 : 0) - lean) * t;
         if (!up) m.rotation.z *= 1 - t;
         setOcc(k, player, up ? 1 - t * 0.75 : 0.25 + t * 0.75);
-      }).then(() => !up && cubes.get(k) === m && thud(m, cellPos(k)));
+      }).then(() => !up && cubes.get(k) === m && !m.userData.job && thud(m, cellPos(k)));
     }
+  };
+
+  /* carrying a cube under a finger or the mouse */
+  let held = null; // { key, m, to }: its square, the cube, and where it is heading
+  const grab = (key) => {
+    const m = cubes.get(key);
+    if (!m) return;
+    m.userData.job = {};
+    fx.puff(cellPos(key), 0.5);
+    held = { key, m, to: cellPos(key, REST + 1) };
+    setOcc(key, m.userData.player, 0.25);
+  };
+  /** Carries the cube over the square you point at (the same one a tap there would mean) and returns it. */
+  const carry = (x, y) => {
+    if (!held) return null;
+    const key = pick(x, y);
+    const hit = new THREE.Vector3();
+    if (key && cubes.has(key)) hit.copy(cellPos(key));
+    else if (!ray.ray.intersectPlane(plane, hit)) return null;
+    const lim = N / 2 + 2;
+    held.to.set(THREE.MathUtils.clamp(hit.x, -lim, lim), REST + 1, THREE.MathUtils.clamp(hit.z, -lim, lim));
+    return key;
+  };
+  /** Lets go. With a square, the cube waits above it for the move to be confirmed; without, it goes home. */
+  const letGo = (over) => {
+    const mine = held;
+    if (!mine) return;
+    if (over) {
+      mine.to = cellPos(over, REST + 0.7);
+      tween(1600, () => {}, { quiet: true }).then(() => held === mine && letGo(null));
+      return;
+    }
+    held = null;
+    const { m, key } = mine;
+    const from = m.position.clone();
+    const home = cellPos(key, selected === key ? REST + LIFT : REST);
+    const job = (m.userData.job = {});
+    tween(260, (t) => {
+      if (m.userData.job !== job) return;
+      m.position.lerpVectors(from, home, t);
+      m.rotation.x *= 1 - t;
+      m.rotation.z *= 1 - t;
+      if (cubes.get(key) === m) setOcc(key, m.userData.player, selected === key ? 0.25 : 0.25 + t * 0.75);
+      if (t === 1) m.userData.job = null;
+    });
   };
 
   /* spells. Statuses live on the cube itself, so they go where it goes. */
@@ -1360,6 +1286,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   };
   /** Plays a spell. target is a square, or for Haste the caster. Resolves when it has landed. */
   const cast = async (spell, target) => {
+    if (spell !== 'haste' && !cubes.has(target)) return undefined;
     if (spell === 'haste') {
       hasted = 2;
       return fx.haste(N / 2 + 0.06, [...(pools[target] || [])]);
@@ -1376,6 +1303,13 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       return tween(700, () => {}, { quiet: true });
     }
     const { player } = m.userData;
+    // the square is free as soon as the spell is cast, even while the cube still burns
+    cubes.delete(target);
+    if (selected === target) selected = null;
+    if (held?.m === m) held = null;
+    m.userData.job = {};
+    const lost = statuses.get(target);
+    statuses.delete(target);
     const near = candles.map((c) => c.top).sort((a, b) => a.distanceTo(m.position) - b.distanceTo(m.position))[0];
     const hot = withOcclusion(cubeMats[player].clone(), 'cube');
     m.material = hot;
@@ -1386,23 +1320,24 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
         hot.emissiveIntensity = 0.7 * Math.sin(t * Math.PI);
       },
       gone: () => {
-        if (cubes.get(target) === m) cubes.delete(target);
-        statuses.delete(target);
+        Object.values(lost || {}).forEach((s) => s.userData.end?.());
         m.removeFromParent();
         hot.dispose();
+        if (cubes.has(target)) return;
         setOcc(target, null, 0);
         if (lastMark.visible && lastMark.position.distanceTo(cellPos(target, WELL)) < 0.1) markLast(null);
         dirty = shadowsDirty = true;
       }
     });
   };
-  const cubeTintOf = (p) => linear(PLAYERS[p].body);
+  const cubeTintOf = (p) => linear(CUBE_LOOKS[p].body);
 
   /** A cube that can't be lifted rattles, and the cubes it holds in place glow. */
   const refuse = (key, others = []) => {
     const m = cubes.get(key);
-    const x = m.position.x;
-    tween(420, (t) => (m.position.x = x + Math.sin(t * 26) * 0.05 * (1 - t)), { curve: (t) => t });
+    if (!m || m.userData.job) return;
+    const x = cellPos(key).x;
+    tween(420, (t) => m.userData.job || (m.position.x = x + Math.sin(t * 26) * 0.05 * (1 - t)), { curve: (t) => t });
     others.forEach((k) => {
       const o = cubes.get(k);
       const base = cubeMats[o.userData.player];
@@ -1463,8 +1398,19 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     m.frustumCulled = false;
     m.count = 0;
   }
+  // cubes that would be cut off, other players' picked-up cubes, and the squares they drag over
+  const warnMat = aimMat.clone();
+  const warnMarks = new THREE.InstancedMesh(aimMarks.geometry, warnMat, 400);
+  const peerCubes = new THREE.InstancedMesh(aimMarks.geometry, aimMat.clone(), 6);
+  const peerSquares = new THREE.InstancedMesh(flat, glow(ringTex, 1), 6);
+  peerSquares.material.color.set('#ffffff');
+  for (const m of [warnMarks, peerCubes, peerSquares]) {
+    m.frustumCulled = false;
+    m.count = 0;
+  }
+  warnMat.color.set('#ffd21f');
   lastMark.visible = cursor.visible = false;
-  scene.add(ringMarks, dotMarks, aimMarks, lastMark, cursor);
+  scene.add(ringMarks, dotMarks, aimMarks, warnMarks, peerCubes, peerSquares, lastMark, cursor);
   const fill = (inst, keys, y = WELL + 0.008) => {
     const mat4 = new THREE.Matrix4();
     keys.forEach((k, i) => inst.setMatrixAt(i, mat4.setPosition(cellPos(k, y))));
@@ -1485,6 +1431,34 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     });
     fill(ringMarks, rings);
     fill(dotMarks, dots);
+  };
+  const TOP = REST + CUBE / 2 + 0.04;
+  const setWarning = (keys) => fill(warnMarks, keys, TOP);
+  /** What other players hold and drag: lists of { key, color }. */
+  const setPeers = (holding, dragging) => {
+    for (const [inst, list, y] of [[peerCubes, holding, TOP + 0.01], [peerSquares, dragging, WELL + 0.02]]) {
+      const shown = list.slice(0, 6);
+      shown.forEach((p, i) => inst.setColorAt(i, new THREE.Color(p.color)));
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      fill(inst, shown.map((p) => p.key), y);
+    }
+  };
+  /** Another player points at a square. */
+  const ping = (key, color) => {
+    const at = cellPos(key, cubes.has(key) ? TOP + 0.02 : 0.03);
+    const m = new THREE.Mesh(flat, glow(ringTex, 1));
+    m.material.color.set(color);
+    m.position.copy(at);
+    scene.add(m);
+    const drop = () => {
+      m.removeFromParent();
+      m.material.dispose();
+      dirty = true;
+    };
+    if (still) return setTimeout(drop, 1200);
+    fx.ripple(at, color, 1.5, 900);
+    fx.ripple(at, color, 1.5, 900, 0.8, 220);
+    return tween(1200, (t) => (m.material.opacity = Math.min(1, (1 - t) * 2)), { curve: (t) => t, quiet: true }).then(drop);
   };
   const markLast = (key) => {
     lastMark.visible = !!key;
@@ -1527,6 +1501,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   let wonMat = null;
   const dim = (k) => cubeMats.forEach((m) => m.color.setScalar(k));
   const celebrate = (line) => {
+    if (!line.length || line.some((k) => !cubes.has(k))) return;
     const player = cubes.get(line[0]).userData.player;
     clearMarks();
     wonMat = withOcclusion(cubeMats[player].clone(), 'cube');
@@ -1555,6 +1530,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
 
   function clearMarks() {
     setMarks({});
+    setWarning([]);
+    setPeers([], []);
     markLast(null);
     setGhost(null);
     setCursor(null);
@@ -1563,6 +1540,12 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   /* ---------- camera ---------- */
 
   let flight = null;
+  let free = true; // false while the lens changes
+  let grabbing = false; // a finger is on a cube, so it mustn't turn the camera too
+  const setGrabbing = (on) => {
+    grabbing = on;
+    controls.enabled = free && !on;
+  };
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = !still;
   controls.dampingFactor = 0.08;
@@ -1600,7 +1583,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       target.addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -away * 0.22);
       return { fov, target, position: target.clone().addScaledVector(dir, away * 1.2) };
     }
-    const e = N / 2 + (portrait ? 2 : view === 'table' ? 2.5 : 2.3);
+    // 2D trades the frame for bigger squares: the letters stay, the moulding may leave the screen
+    const e = N / 2 + (view === 'flat' ? 1.15 : portrait ? 2 : 2.5);
     const box = { x0: -e, x1: e, z0: -e, z1: e };
     if (portrait && N > 12 && cubes.size) {
       // a narrow screen can't show 20 squares at a readable size: frame the cubes and the room to play round them
@@ -1662,13 +1646,16 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     controls.touches.ONE = flatView ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
     controls.minDistance = flatView ? d * 0.2 : 7;
     controls.maxDistance = flatView ? d * (portrait ? 2.6 : 1.3) : 75 / Math.min(1, camera.aspect);
-    controls.enabled = true;
+    free = true;
+    controls.enabled = !grabbing;
     zoomLens(end.fov, d);
     dust.visible = !still && !flatView;
   };
   const fly = (view, ms = 1100, from) => {
     const end = framing(view);
     const b = orbitOf(end);
+    // already there: don't take the camera away for nothing
+    if (ms && !from && !flight && end.fov === camera.fov && end.position.distanceTo(camera.position) < 0.02 * b.radius && end.target.distanceTo(controls.target) < 0.3) return;
     if (still || !ms) {
       flight = null;
       controls.target.copy(end.target);
@@ -1681,7 +1668,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     const a = orbitOf(start);
     a.theta = b.theta + Math.atan2(Math.sin(a.theta - b.theta), Math.cos(a.theta - b.theta));
     // changing lens is one move that can't be interrupted halfway
-    if (end.fov !== camera.fov) controls.enabled = false;
+    if (end.fov !== camera.fov) free = controls.enabled = false;
     controls.minDistance = 0;
     controls.maxDistance = Infinity;
     flight = { a, b, t0: start.target.clone(), t1: end.target, start: performance.now(), ms, f0: camera.fov, end };
@@ -1692,7 +1679,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     s.phi = 1.3;
     s.theta -= 0.85;
     s.radius *= 0.62;
-    fly('table', 3000, { target: end.target.clone(), position: end.target.clone().add(new THREE.Vector3().setFromSpherical(s)) });
+    fly('table', 2400, { target: end.target.clone(), position: end.target.clone().add(new THREE.Vector3().setFromSpherical(s)) });
   };
 
   const resize = () => {
@@ -1712,42 +1699,73 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
 
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WELL);
-  /** The square at a point on the page: the cube drawn there, else the board. */
-  const pick = (x, y) => {
+  const aimRay = (x, y) => {
     const b = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), camera);
+  };
+  const cellAt = (x, z) => {
+    const c = Math.floor(x + N / 2);
+    const r = Math.floor(z + N / 2);
+    return r >= 0 && c >= 0 && r < N && c < N ? `${r},${c}` : null;
+  };
+  /** The square at a point on the page: the cube drawn there, else the board. */
+  const pick = (x, y) => {
+    aimRay(x, y);
     let best = null;
     const box = new THREE.Box3();
     const hit = new THREE.Vector3();
     const size = new THREE.Vector3(0.9, 0.86, 0.9);
     cubes.forEach((m, key) => {
-      if (!ray.ray.intersectBox(box.setFromCenterAndSize(m.position, size), hit)) return;
+      if (!ray.ray.intersectBox(box.setFromCenterAndSize(m === held?.m ? cellPos(key) : m.position, size), hit)) return;
       const d = hit.distanceTo(camera.position);
       if (!best || d < best.d) best = { key, d };
     });
     if (best) return best.key;
     if (!ray.ray.intersectPlane(plane, hit)) return null;
-    const c = Math.floor(hit.x + N / 2);
-    const r = Math.floor(hit.z + N / 2);
-    return r >= 0 && c >= 0 && r < N && c < N ? `${r},${c}` : null;
+    return cellAt(hit.x, hit.z);
+  };
+  /** Where a square's cube is on the canvas, in CSS pixels, and how wide a square looks there. */
+  const locate = (key) => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const at = (p) => (p.project(camera), [((p.x + 1) / 2) * w, ((1 - p.y) / 2) * h]);
+    const top = cubes.has(key) ? REST + CUBE / 2 : 0;
+    const [x, y] = at(cellPos(key, top));
+    const [x2, y2] = at(cellPos(key, top).add(new THREE.Vector3(1, 0, 0)));
+    return { x, y, size: Math.hypot(x2 - x, y2 - y) };
   };
 
   /* ---------- frame loop ---------- */
 
   let slow = 0;
+  let crawl = 0;
   let last = 0;
+  let drawn = 0;
+  let awake = 0;
+  let paused = false;
   const frame = (now) => {
-    requestAnimationFrame(frame);
+    if (dead) return;
+    raf = requestAnimationFrame(frame);
     const gap = now - last;
     last = now;
     // if the device struggles, draw fewer pixels rather than dropping frames
-    if (gap > 26 && gap < 400) slow++;
+    if (paused) slow = crawl = 0;
+    else if (gap > (lite ? 38 : 26) && gap < 400) slow++;
     else slow = Math.max(0, slow - 0.6);
     if (slow > 45 && ratio > (lite ? 1.25 : 1)) {
       ratio = Math.max(lite ? 1.25 : 1, ratio - 0.25);
       renderer.setPixelRatio(ratio);
       resize();
       slow = 0;
+    }
+    // and if even that isn't enough, say so once (the game then shows its simple board)
+    if (gap > 95 && gap < 1000) crawl += gap;
+    else crawl = Math.max(0, crawl - gap * 2);
+    if (crawl > 5000 && onStruggle) {
+      const tell = onStruggle;
+      onStruggle = null;
+      tell();
+      return;
     }
     if (flight) {
       const t = Math.min(1, (now - flight.start) / flight.ms);
@@ -1784,8 +1802,23 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
         t.done();
       }
     }
+    if (held) {
+      const { m, to } = held;
+      const k = still ? 1 : 1 - Math.exp(-Math.min(50, gap) / 45);
+      const dx = to.x - m.position.x;
+      const dz = to.z - m.position.z;
+      m.position.lerp(to, k);
+      m.rotation.z += (THREE.MathUtils.clamp(-dx * 0.5, -0.4, 0.4) - m.rotation.z) * k; // leans into the motion
+      m.rotation.x += (THREE.MathUtils.clamp(dz * 0.5, -0.4, 0.4) - m.rotation.x) * k;
+      dirty = shadowsDirty = true;
+    }
     lamp.intensity = 6.6 * (1 - mood.hush * 0.3);
     if (fx.step(Math.min(0.05, gap / 1000), canvas.height)) dirty = true;
+    if (paused) return;
+    // with only the candles moving, half the frames are enough, which saves a phone's battery
+    if (dirty) awake = now + 500;
+    else if (now > awake && now - drawn < 30) return;
+    drawn = now;
     const time = now / 1000;
     if (!still) {
       backdrop.material.uniforms.time.value = time % 600;
@@ -1804,7 +1837,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       ringMat.opacity = 0.72 + Math.sin(time * 3.2) * 0.22;
       dust.rotation.y = time * 0.012;
       dust.position.y = Math.sin(time * 0.2) * 0.4;
-      if (selected && cubes.get(selected) && !tweens.size) {
+      warnMat.opacity = 0.7 + Math.sin(time * 6) * 0.3;
+      if (selected && cubes.get(selected) && !tweens.size && !held) {
         cubes.get(selected).position.y = REST + LIFT + Math.sin(time * 2.6) * 0.045;
         cubes.get(selected).rotation.z = Math.sin(time * 1.9) * 0.05;
         shadowsDirty = true;
@@ -1827,14 +1861,47 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     renderer.render(scene, camera);
     camera.position.sub(nudge);
     dirty = shadowsDirty = false;
+    onDraw?.();
   };
   resize();
-  requestAnimationFrame(frame);
+  raf = requestAnimationFrame(frame);
+
+  /** Frees the graphics memory. The table can't be used afterwards. */
+  const dispose = () => {
+    dead = true;
+    cancelAnimationFrame(raf);
+    controls.dispose();
+    const free = (mat) => {
+      for (const v of Object.values(mat)) if (v?.isTexture) v.dispose();
+      mat.dispose();
+    };
+    scene.traverse((o) => {
+      o.geometry?.dispose();
+      if (o.material) [o.material].flat().forEach(free);
+    });
+    [...cubeMats, ...ghostMats, ...shadeMats].forEach(free);
+    scene.environment.dispose();
+    shared.occ.value?.dispose();
+    renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+  };
 
   return {
     build, setCubes, place, move, select, refuse, cast, setStatus, setMarks, markLast, setCursor, setGhost, celebrate,
-    pick, fly, opening, resize,
+    setWarning, setPeers, ping, grab, carry, letGo, setGrabbing,
+    pick, locate, fly, opening, resize, dispose,
     setInset: (i) => (inset = i),
+    setPaused: (on) => {
+      paused = on;
+      dirty = shadowsDirty = true;
+    },
+    redraw: () => (dirty = true),
+    /** What is on the table, for tests: { "row,col": design } and { "row,col": ['frozen', ...] }. */
+    shows: () => ({
+      cubes: Object.fromEntries([...cubes].map(([k, m]) => [k, m.userData.player])),
+      statuses: Object.fromEntries([...statuses].map(([k, s]) => [k, Object.keys(s)]).filter(([, s]) => s.length)),
+      selected
+    }),
     stats: () => ({ ratio, ...renderer.info.render, textures: renderer.info.memory.textures })
   };
 }

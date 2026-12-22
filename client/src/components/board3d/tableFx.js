@@ -1,5 +1,5 @@
 // Cube Connect: what moves through the air above the 3D table. Particles, and
-// the four spells: Fireball, Frost Lock, Ward and Haste. board3d.js owns the
+// the four spells: Fireball, Frost Lock, Ward and Haste. table.js owns the
 // cubes and calls in here; like that file, this one knows nothing about rules.
 import * as THREE from 'three';
 
@@ -185,7 +185,7 @@ const radial = (S, stops) => {
 
 /* ---------- the effects ---------- */
 
-export const createFx = ({ scene, still, lite, tween, noise, size: CUBE, floor: WELL, rest: REST, cubeGeo, cellPos, flare, shake }) => {
+export const createFx = ({ scene, still, lite, tween, noise, size: CUBE, floor: WELL, rest: REST, cubeGeo, flare, shake }) => {
   const viewport = { value: 800 };
   const glow = makeCloud(scene, lite ? 420 : 900, true, viewport);
   const haze = makeCloud(scene, lite ? 160 : 320, false, viewport);
@@ -588,7 +588,7 @@ export const createFx = ({ scene, still, lite, tween, noise, size: CUBE, floor: 
   };
 
   return {
-    puff, trail, fireball, freeze, frostCast, thaw, ward, wardCast, wardEnd, haste, winLine,
+    puff, ripple, trail, fireball, freeze, frostCast, thaw, ward, wardCast, wardEnd, haste, winLine,
     /** Moves the particles on; true while there is something to draw. */
     step(dt, pixels) {
       viewport.value = pixels;

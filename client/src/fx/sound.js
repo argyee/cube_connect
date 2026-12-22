@@ -120,9 +120,10 @@ const SOUNDS = {
   },
   // Whoosh, then a boom
   fireball: () => {
-    noise({ dur: 0.3, gain: 0.35, filter: 'bandpass', freq: 400, to: 2400, q: 1.5 });
-    noise({ at: 0.28, dur: 0.6, gain: 1, freq: 1400, to: 60 });
-    tone(110, { at: 0.28, dur: 0.5, type: 'sawtooth', gain: 0.5, to: 35 });
+    // lands with FIREBALL_IMPACT_MS
+    noise({ dur: 0.64, gain: 0.35, filter: 'bandpass', freq: 400, to: 2400, q: 1.5 });
+    noise({ at: 0.64, dur: 0.6, gain: 1, freq: 1400, to: 60 });
+    tone(110, { at: 0.64, dur: 0.5, type: 'sawtooth', gain: 0.5, to: 35 });
   },
   // Icy shimmer
   frost: () => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useGame } from '../context/useGame';
 import { DragOverlay, useDndContext } from '@dnd-kit/core';
 import GameBoard from './GameBoard';
@@ -33,8 +33,12 @@ import { generateRandomBoard } from '../utils/boardGeneration';
 import logger from '../utils/logger';
 import { toast } from 'react-toastify';
 
-// Only players who switch to 3D download it
+// A separate download, because three.js is large
 const Board3D = lazy(loadBoard3D);
+
+// Shared empties, so the board doesn't see a new value on every render
+const NONE = {};
+const NO_PINGS = [];
 
 const Game = () => {
   const {
@@ -88,7 +92,9 @@ const Game = () => {
   } = useGame();
 
   const [disconnectedCubes, setDisconnectedCubes] = useState([]);
-  const [boardView, setBoardView] = useBoardView(); // '2d' or '3d', this player's choice
+  // This player's choice of view, and whether to fall back to the simple board (no 3D graphics here)
+  const { view: boardView, setView: setBoardView, simple: simpleBoard, fallBack } = useBoardView();
+  const [tableDrag, setTableDrag] = useState({ key: null, over: null }); // a cube carried over the 3D table
   const [, setHoveredCube] = useState(null);
   const [wasConnected, setWasConnected] = useState(isConnected);
   // Set when a game begins on an empty board (not when returning to one in progress)
@@ -185,14 +191,14 @@ const Game = () => {
 
   // Share which cube you picked up (tap or drag), in grid squares, so phone
   // players' intent shows up for everyone without a hovering cursor
-  const heldCube = draggingCubeKey || selectedCube;
+  const heldCube = draggingCubeKey || tableDrag.key || selectedCube;
   useEffect(() => {
     if (!isOnlineMode) return;
     sendPresence('select', heldCube ? parseCubeKey(heldCube) : null);
   }, [isOnlineMode, heldCube, sendPresence]);
 
   // While dragging, share the square the cube is over so others see a ghost there
-  const dragOverKey = active?.data?.current?.type === 'cube' && over?.data?.current?.type === 'cell' ? over.id : null;
+  const dragOverKey = active?.data?.current?.type === 'cube' && over?.data?.current?.type === 'cell' ? over.id : tableDrag.over;
   useEffect(() => {
     if (!isOnlineMode) return;
     sendPresence('drag', dragOverKey ? parseCubeKey(dragOverKey) : null);
@@ -220,7 +226,7 @@ const Game = () => {
     setAiming(null);
   }, [currentPlayer, gameNumber, arcane?.eventSeq]);
 
-  const { events: fxEvents, shake, reducedMotion } = useGameFx({ board, arcane, winner, winningLine, gameNumber, currentPlayer });
+  const { events: fxEvents, shake, reducedMotion } = useGameFx({ board, arcane, winner, winningLine, gameNumber, currentPlayer, onTable: !simpleBoard });
 
   // Screen shake: restart the CSS animation on the board without remounting it
   const shakeRef = useRef(null);
@@ -616,6 +622,19 @@ const Game = () => {
     return active.data?.current?.color;
   };
 
+  const handleTableDrag = useCallback((key, overKey) => {
+    setTableDrag(prev => (prev.key === key && prev.over === overKey ? prev : { key, over: overKey }));
+  }, []);
+
+  // The 3D table can't run here: carry on with the simple board
+  const handleTableFail = useCallback((reason) => {
+    toast.info(reason === 'slow'
+      ? 'The 3D table is too heavy for this device, so here is the simple board. Tap 3D to try it again.'
+      : 'The 3D table could not start on this device, so here is the simple board.');
+    setTableDrag({ key: null, over: null });
+    fallBack();
+  }, [fallBack]);
+
   return (
     <div className="cc-table cc-table--play p-1.5 sm:p-4">
       <DragOverlay dropAnimation={null}>
@@ -673,7 +692,7 @@ const Game = () => {
 
             <div className="flex items-center gap-2 sm:gap-4">
               <SoundToggle />
-              <BoardViewToggle view={boardView} onChange={setBoardView} />
+              <BoardViewToggle view={simpleBoard ? '2d' : boardView} onChange={setBoardView} />
               <GameControls
                 onReset={handleReset}
                 onRandomBoard={handleRandomBoard}
@@ -718,21 +737,17 @@ const Game = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr,340px] gap-2 sm:gap-4">
           <div ref={shakeRef} className="min-w-0">
-          {boardView === '3d' ? (
-            <Board3DBoundary
-              onError={() => {
-                toast.error('The 3D board could not start on this device, so it is back to 2D.');
-                setBoardView('2d');
-              }}
-            >
+          {!simpleBoard ? (
+            <Board3DBoundary onError={() => handleTableFail('error')}>
               <Suspense
                 fallback={
-                  <div className="cc-slab flex items-center justify-center text-sm" style={{ height: 'clamp(340px, min(72svh, 130vw), 860px)' }}>
-                    Loading the 3D board…
+                  <div className="cc-slab" style={{ background: '#0b0704' }}>
+                    <div className="cc-board3d"><p className="cc-board3d__wait" role="status">Setting the table…</p></div>
                   </div>
                 }
               >
                 <Board3D
+                  view={boardView}
                   board={board}
                   selectedCube={selectedCube}
                   disconnectedCubes={disconnectedCubes}
@@ -740,15 +755,21 @@ const Game = () => {
                   onCellClick={handleCellClick}
                   onCubeHover={handleCubeHover}
                   onCubeLeave={handleCubeLeave}
+                  onDrop={handleDrop}
+                  onDragChange={handleTableDrag}
+                  onFail={handleTableFail}
                   players={players}
-                  playerCursors={showPlayerCursors ? playerCursors : {}}
+                  currentPlayer={currentPlayer}
+                  playerCursors={showPlayerCursors ? playerCursors : NONE}
                   currentPlayerSlot={playerSlot}
+                  playerPresence={isOnlineMode ? playerPresence : NONE}
+                  pings={isOnlineMode ? pings : NO_PINGS}
                   dragEnabled={!winner && isYourTurn && isMovementPhase() && !aiming}
+                  placeEnabled={!winner && isYourTurn && !isMovementPhase() && !aiming}
                   gridSize={gridSize}
-                  statuses={arcane?.statuses}
+                  arcane={arcane}
                   spellTargets={spellTargets}
                   spellColor={aimingSpell ? SPELL_THEME[aimingSpell].color : null}
-                  fxEvents={fxEvents}
                   reducedMotion={reducedMotion}
                 />
               </Suspense>

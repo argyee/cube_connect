@@ -1,5 +1,6 @@
 import React from 'react';
 import { ManaOrbs } from '../spells/SpellHand';
+import CubeEmblem from './CubeEmblem';
 
 const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, playerActivity = {}, mana = null }) => {
   const isPlayerActive = (playerId) => {
@@ -22,7 +23,7 @@ const PlayerStatus = ({ players, currentPlayer, isOnlineMode, playerSlot, player
             style={{ '--pc': player.color }}
             aria-current={isCurrentPlayer ? 'true' : undefined}
           >
-            <span className="cc-chip__piece" aria-hidden="true" />
+            <CubeEmblem color={player.color} index={idx} className="cc-chip__piece cc-chip__piece--emblem" />
             <div className="min-w-0">
               <div className="cc-chip__name flex items-center gap-1.5">
                 <span className="truncate">{player.name}</span>

@@ -1,629 +1,506 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { LocateFixed } from 'lucide-react';
-import { getCubeKey, parseCubeKey, getMoveTargets } from '@shared/rules';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { LocateFixed, ZoomIn } from 'lucide-react';
+import { canLiftCube, getCubeKey, getMoveTargets, parseCubeKey, touchesAnyCube } from '@shared/rules';
 import { GRID_SIZE } from '../../utils/constants';
-import { findPlayerById } from '../../utils/playerUtils';
-import { getFocusWindow } from '../../utils/boardView';
-import {
-  CUBE_SIZE,
-  REST_Y,
-  LIFT_Y,
-  cellToWorld,
-  worldToCell,
-  makeBoardTexture,
-  makeLabelTexture,
-  sharedGeometries
-} from './scene';
+import { findPlayerById, formatPosition } from '../../utils/playerUtils';
+import logger from '../../utils/logger';
+import { createTable } from './table.js';
+import { followGame } from './followGame.js';
+import { lookIndex } from './emblems.js';
 
-// The board in 3D. It draws the same props as the 2D GameBoard and reports
-// clicks and hovers as grid squares (row, col), so the game logic, the server
-// and other players' live cursors work the same whichever view a player picks.
+// The board on its candlelit table. It takes the same props as the simple
+// GameBoard and reports clicks, hovers and drags as grid squares, so the game
+// logic, the server and other players' live cursors don't care which is shown.
+// 2D and 3D are two views of the one table: 2D looks straight down through a
+// long lens, so squares are square and nothing hides behind a cube.
 //
-// Input: tap or click a square to place; tap your cube, then a square, to
-// move. Drag to tilt and turn the camera, pinch or scroll to zoom, two-finger
-// drag (or right-drag) to pan. A press that moves further than CLICK_SLOP is
-// a camera gesture, not a tap.
+// Input: tap a square to place; tap your cube, then a square, to move, or drag
+// the cube there. Dragging anywhere else turns the table (3D) or slides it
+// (2D); pinch or scroll zooms. Arrow keys and Enter work too.
 
-const CLICK_SLOP = 10; // px
-const CURSOR_TTL = 3000; // ms, same as the 2D board
+const SLOP = { mouse: 5, touch: 10, pen: 8 }; // px a press may wander and still be a tap
+const CURSOR_TTL = 3000; // ms, same as the simple board
+const MAX_LOST = 3; // graphics resets before giving up on 3D
 
-// Squares per side, for everything inside the canvas (smaller in Quick and Blitz)
-const GridSizeContext = createContext(GRID_SIZE);
+const isPhone = () => window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 500;
+const FONTS = ['700 40px Cinzel', '800 40px Alegreya'];
 
-const Board3D = ({
-  board,
-  selectedCube,
-  disconnectedCubes = [],
-  winningLine = [],
-  onCellClick,
-  onCubeHover,
-  onCubeLeave,
-  players,
-  playerCursors = {},
-  currentPlayerSlot,
-  dragEnabled = true,
-  gridSize = GRID_SIZE,
-  // Arcane
-  statuses = {},
-  spellTargets = null,
-  spellColor = null,
-  fxEvents = [],
-  reducedMotion = false
-}) => {
-  const [recenterToken, setRecenterToken] = useState(0);
+const Board3D = (props) => {
+  const {
+    view = '3d',
+    board,
+    selectedCube,
+    disconnectedCubes = [],
+    winningLine = [],
+    players,
+    playerCursors = {},
+    currentPlayerSlot,
+    playerPresence = {},
+    pings = [],
+    dragEnabled = true,
+    placeEnabled = false,
+    gridSize = GRID_SIZE,
+    arcane = null,
+    spellTargets = null,
+    spellColor = null,
+    reducedMotion = false
+  } = props;
 
-  // Squares the selected cube can move to
-  const movingCube = dragEnabled ? selectedCube : null;
+  const holder = useRef(null);
+  const labels = useRef(null);
+  const [table, setTable] = useState(null);
+  const [life, setLife] = useState(0); // goes up when the graphics are lost and the table is laid again
+  const [closeUp, setCloseUp] = useState(false);
+  const [moved, setMoved] = useState(false); // the player has turned or zoomed the table themselves
+  const [dragKey, setDragKey] = useState(null); // your cube being carried
+  const [spot, setSpot] = useState(null); // the square the arrow keys are on
+
+  // Pointer handlers live as long as the table, so they read the latest props here
+  const latest = useRef(null);
+  const camera = view === '2d' ? 'flat' : closeUp ? 'low' : 'table';
+
+  const movingCube = dragEnabled ? dragKey || selectedCube : null;
   const moveTargets = useMemo(
-    () => (movingCube ? getMoveTargets(board, movingCube, gridSize) : new Set()),
+    () => (movingCube && board[movingCube] !== undefined ? getMoveTargets(board, movingCube, gridSize) : new Set()),
     [board, movingCube, gridSize]
   );
+  const placeTargets = useMemo(() => {
+    const free = new Set();
+    if (!placeEnabled || !Object.keys(board).length) return free;
+    for (let row = 0; row < gridSize; row++) {
+      for (let col = 0; col < gridSize; col++) {
+        const key = getCubeKey(row, col);
+        if (board[key] === undefined && touchesAnyCube(row, col, board)) free.add(key);
+      }
+    }
+    return free;
+  }, [board, placeEnabled, gridSize]);
 
-  // Frame the area around the cubes, like the phone view of the 2D board
-  const focusWindow = useMemo(() => getFocusWindow(board, gridSize), [board, gridSize]);
-  const focusRef = useRef(focusWindow);
-  focusRef.current = focusWindow;
+  latest.current = { ...props, board, players, gridSize, arcane, selectedCube, dragEnabled, placeEnabled, spellTargets, moveTargets, placeTargets, camera, moved };
 
-  // Cursors fade after a few seconds without updates: re-render to drop them
+  /* ---------- the table itself ---------- */
+
+  useEffect(() => {
+    let off = false;
+    let made = null;
+    const box = holder.current;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'absolute inset-0 w-full h-full block outline-none';
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'application');
+    canvas.setAttribute('aria-label', 'Game board. Arrow keys move between squares, Enter places or picks up a cube.');
+    box.appendChild(canvas);
+
+    // Phones drop a page's graphics when memory runs low: lay the table again once it's looked at
+    const again = () => {
+      if (off || document.hidden) return;
+      if (life + 1 >= MAX_LOST) latest.current.onFail?.('lost');
+      else setLife(life + 1);
+    };
+    const onLost = (e) => {
+      e.preventDefault();
+      logger.warn('Board3D', 'The graphics were reset');
+      if (document.hidden) document.addEventListener('visibilitychange', again);
+      else again();
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+
+    const fonts = Promise.race([
+      Promise.all(FONTS.map((f) => document.fonts.load(f))),
+      new Promise((done) => setTimeout(done, 2000))
+    ]).catch(() => {});
+    fonts.then(() => new Promise((done) => setTimeout(done, 30))).then(() => {
+      if (off) return;
+      made = createTable(canvas, {
+        lite: isPhone(),
+        bold: isPhone() || box.clientHeight < 760,
+        still: reducedMotion,
+        onStruggle: () => latest.current.onFail?.('slow'),
+        onDraw: () => placeLabels(made, labels.current)
+      });
+      if (import.meta.env.DEV) window.__table = made;
+      setTable(made);
+    }).catch((error) => {
+      if (off) return;
+      logger.error('Board3D', 'The table could not be drawn', error);
+      latest.current.onFail?.('error');
+    });
+
+    return () => {
+      off = true;
+      document.removeEventListener('visibilitychange', again);
+      canvas.removeEventListener('webglcontextlost', onLost);
+      made?.dispose();
+      canvas.remove();
+      setTable(null);
+    };
+  }, [life, reducedMotion]);
+
+  /* ---------- the game on it ---------- */
+
+  const follow = useMemo(() => (table ? followGame(table) : null), [table]);
+  const state = useRef(null);
+  state.current = { board, players, gridSize, arcane, statuses: arcane?.statuses ?? {}, selected: selectedCube ?? null, winningLine };
+  if (import.meta.env.DEV) window.__game = state.current;
+  const opened = useRef(false);
+
+  // Leaves the title bar's height free on a phone; elsewhere the buttons sit beside the board
+  const setInsets = () => {
+    const { clientWidth: w, clientHeight: h } = holder.current;
+    table.setInset({ top: w / h < 0.95 ? 44 / h : 0.015, bottom: 0.015 });
+  };
+
+  useEffect(() => {
+    if (!table) return;
+    const change = follow(state.current);
+    const { camera: to, moved: own } = latest.current;
+    if (change === 'built') {
+      setInsets();
+      // a new game starts with a sweep over the table; anything else opens where it should be
+      if (!opened.current && to === 'table' && !Object.keys(board).length && !reducedMotion) table.opening();
+      else table.fly(to, 0);
+      opened.current = true;
+    } else if (change === 'redrawn') {
+      setMoved(false);
+      table.fly(to, 700);
+    } else if (change === 'moved' && !own && to !== 'low' && holder.current.clientWidth < holder.current.clientHeight) {
+      // On a phone the camera frames the cubes. It stays put until they near the
+      // edge, so squares don't slide away under a finger after every turn.
+      const { clientWidth: w, clientHeight: h } = holder.current;
+      const tight = Object.keys(board).some((key) => {
+        const { x, y, size } = table.locate(key);
+        const room = size * 1.8;
+        return x < room || y < room || x > w - room || y > h - room;
+      });
+      if (tight) table.fly(to, 700);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table, follow, board, players, gridSize, arcane, selectedCube, winningLine]);
+
+  // Changing view, or Recenter, flies the camera there
+  const lastCamera = useRef(camera);
+  useEffect(() => {
+    if (!table || lastCamera.current === camera) return;
+    lastCamera.current = camera;
+    setMoved(false);
+    table.fly(camera);
+  }, [table, camera]);
+
+  useEffect(() => {
+    if (!table) return undefined;
+    let size = `${holder.current.clientWidth}x${holder.current.clientHeight}`;
+    let timer;
+    const resized = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const box = holder.current;
+        const now = box && `${box.clientWidth}x${box.clientHeight}`;
+        if (!box || now === size || !box.clientWidth) return;
+        size = now;
+        // the trays move when the board turns from wide to tall
+        if (table.resize()) follow(state.current, { rebuild: true });
+        setInsets();
+        if (!latest.current.moved) table.fly(latest.current.camera, 0);
+      }, 80);
+    });
+    resized.observe(holder.current);
+    const seen = new IntersectionObserver(([e]) => table.setPaused(!e.isIntersecting));
+    seen.observe(holder.current);
+    return () => {
+      clearTimeout(timer);
+      resized.disconnect();
+      seen.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table, follow]);
+
+  /* ---------- marks ---------- */
+
+  useEffect(() => {
+    if (!table) return;
+    if (spellTargets) table.setMarks({ aim: [...spellTargets], color: spellColor || '#a855f7' });
+    else if (moveTargets.size) table.setMarks({ rings: [...moveTargets] });
+    else table.setMarks({ dots: [...placeTargets] });
+    table.setGhost(null);
+  }, [table, spellTargets, spellColor, moveTargets, placeTargets, board]);
+
+  useEffect(() => {
+    table?.setWarning(disconnectedCubes.filter((key) => board[key] !== undefined));
+  }, [table, disconnectedCubes, board]);
+
+  // What other players hold and drag, in their colour
+  useEffect(() => {
+    if (!table) return;
+    const holding = [];
+    const dragging = [];
+    for (const [id, presence] of Object.entries(playerPresence)) {
+      const color = findPlayerById(Number(id), players)?.color;
+      if (!color || String(id) === String(currentPlayerSlot)) continue;
+      const held = presence?.select && getCubeKey(presence.select.row, presence.select.col);
+      if (held && board[held] !== undefined) holding.push({ key: held, color });
+      if (presence?.drag) dragging.push({ key: getCubeKey(presence.drag.row, presence.drag.col), color });
+    }
+    table.setPeers(holding, dragging);
+  }, [table, playerPresence, players, currentPlayerSlot, board]);
+
+  const pinged = useRef(new Set());
+  useEffect(() => {
+    if (!table) return;
+    const fresh = new Set(pings.map((p) => p.id));
+    for (const ping of pings) {
+      const color = findPlayerById(Number(ping.playerId), players)?.color;
+      if (color && !pinged.current.has(ping.id)) table.ping(getCubeKey(ping.row, ping.col), color);
+    }
+    pinged.current = fresh;
+  }, [table, pings, players]);
+
+  // Other players' cursors fade after a few seconds without news: re-render to drop them
   const [, setTick] = useState(0);
   const hasCursors = Object.keys(playerCursors).length > 0;
   useEffect(() => {
-    if (!hasCursors) return;
-    const id = setInterval(() => setTick(t => t + 1), 1000);
+    if (!hasCursors) return undefined;
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
   }, [hasCursors]);
-
   const now = Date.now();
   const cursors = Object.entries(playerCursors)
     .filter(([id, c]) => String(id) !== String(currentPlayerSlot) && now - c.timestamp < CURSOR_TTL)
-    .map(([id, c]) => ({ id, ...c, player: findPlayerById(parseInt(id, 10), players) }))
-    .filter(c => c.player);
+    .map(([id, c]) => ({ id, key: getCubeKey(c.row, c.col), player: findPlayerById(parseInt(id, 10), players) }))
+    .filter((c) => c.player);
+  useEffect(() => {
+    if (table) placeLabels(table, labels.current);
+  });
+
+  /* ---------- pointers and keys ---------- */
+
+  useEffect(() => {
+    if (!table) return undefined;
+    const box = holder.current;
+    const canvas = box.querySelector('canvas');
+    let press = null; // { id, x, y, slop, key, own, mode: 'tap' | 'carry' | 'camera' | 'spent' }
+    let hover = null;
+    let over = null;
+    const me = () => latest.current.players[latest.current.currentPlayer]?.id;
+    const lookOf = () => latest.current.currentPlayer;
+    const click = (key) => {
+      const { row, col } = parseCubeKey(key);
+      latest.current.onCellClick(row, col);
+    };
+    const hoverTo = (key) => {
+      if (key === hover) return;
+      if (hover) latest.current.onCubeLeave?.();
+      hover = key;
+      if (key) latest.current.onCubeHover?.(key);
+    };
+    const showGhost = (key) => {
+      const g = latest.current;
+      const legal = key && (g.moveTargets.has(key) || g.placeTargets.has(key) || (g.placeEnabled && !Object.keys(g.board).length));
+      table.setGhost(legal ? key : null, legal ? ghostLook(g.players, lookOf()) : 0);
+      return legal;
+    };
+    const canPickUp = (key) => {
+      const g = latest.current;
+      return Boolean(key) && g.dragEnabled && g.board[key] === me();
+    };
+    /** Your own cube that has to stay where it is: it rattles, and the game says why. */
+    const isStuck = (key) => latest.current.arcane?.statuses[key]?.frozen || !canLiftCube(latest.current.board, key);
+
+    const tap = (key, touch) => {
+      if (touch) {
+        hover = null; // a finger has no hover, but it does tell others where you are looking
+        latest.current.onCubeLeave?.();
+        latest.current.onCubeHover?.(key);
+      }
+      if (canPickUp(key) && isStuck(key)) table.refuse(key);
+      table.setGhost(null);
+      click(key);
+    };
+    const drop = (to) => {
+      const from = press.key;
+      const legal = to && to !== from && latest.current.moveTargets.has(to);
+      table.setGhost(null);
+      table.letGo(legal ? to : null);
+      setDragKey(null);
+      latest.current.onDragChange?.(null, null);
+      if (to && to !== from) latest.current.onDrop?.(from, to);
+    };
+
+    const down = (e) => {
+      setSpot(null);
+      table.setCursor(null);
+      if (press) {
+        // a second finger is a pinch: never a tap, and it takes over from a cube not yet lifted
+        if (press.mode === 'tap') press.mode = 'camera';
+        return;
+      }
+      if (e.button > 0) return;
+      const key = table.pick(e.clientX, e.clientY);
+      const own = canPickUp(key);
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, slop: SLOP[e.pointerType] ?? 8, key, own, mode: 'tap' };
+      if (own) {
+        table.setGrabbing(true); // this runs before the camera hears about the press
+        canvas.setPointerCapture?.(e.pointerId);
+      }
+    };
+    const move = (e) => {
+      if (!press) {
+        if (e.pointerType !== 'mouse' || e.buttons) return;
+        const key = table.pick(e.clientX, e.clientY);
+        hoverTo(key);
+        const g = latest.current;
+        const useful = showGhost(key) || (key && g.spellTargets?.has(key));
+        canvas.style.cursor = !g.spellTargets && canPickUp(key) ? 'grab' : useful ? 'pointer' : '';
+        return;
+      }
+      if (e.pointerId !== press.id) return;
+      if (press.mode === 'tap' && Math.hypot(e.clientX - press.x, e.clientY - press.y) > press.slop) {
+        if (!press.own) press.mode = 'camera';
+        else if (isStuck(press.key)) {
+          press.mode = 'spent';
+          tap(press.key, e.pointerType !== 'mouse');
+        } else {
+          press.mode = 'carry';
+          over = null;
+          table.grab(press.key);
+          setDragKey(press.key);
+          latest.current.onDragChange?.(press.key, null);
+          canvas.style.cursor = 'grabbing';
+        }
+      }
+      if (press.mode === 'carry') {
+        // the cube left the board under your hand (a turn timer ran out, or it burned)
+        if (!canPickUp(press.key)) return cancel(e);
+        const to = table.carry(e.clientX, e.clientY);
+        if (to === over) return;
+        over = to;
+        showGhost(to);
+        latest.current.onDragChange?.(press.key, to);
+      }
+    };
+    const up = (e) => {
+      if (!press || e.pointerId !== press.id) return;
+      if (press.mode === 'tap' && press.key) tap(press.key, e.pointerType !== 'mouse');
+      else if (press.mode === 'carry') drop(table.carry(e.clientX, e.clientY));
+      else if (press.mode === 'camera') setMoved(true);
+      press = null;
+      table.setGrabbing(false);
+      canvas.style.cursor = '';
+    };
+    const cancel = (e) => {
+      if (!press || e.pointerId !== press.id) return;
+      if (press.mode === 'carry') drop(null);
+      press = null;
+      table.setGrabbing(false);
+      canvas.style.cursor = '';
+    };
+    const leave = () => {
+      if (press) return;
+      hoverTo(null);
+      table.setGhost(null);
+    };
+    const wheel = () => setMoved(true);
+    const lift = () => {
+      setSpot(null);
+      table.setCursor(null);
+    };
+    let at = null;
+    const keydown = (e) => {
+      const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      const g = latest.current;
+      if (step) {
+        const lim = (v) => Math.min(g.gridSize - 1, Math.max(0, v));
+        const from = at ? parseCubeKey(at) : { row: g.gridSize / 2 - step[0], col: g.gridSize / 2 - step[1] };
+        at = getCubeKey(lim(from.row + step[0]), lim(from.col + step[1]));
+        table.setCursor(at);
+        setSpot(at);
+        hoverTo(at);
+      } else if ((e.key === 'Enter' || e.key === ' ') && at) tap(at, false);
+      else if (e.key === 'Escape' && g.selectedCube) click(g.selectedCube);
+      else return;
+      e.preventDefault();
+    };
+
+    box.addEventListener('pointerdown', down, true);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', cancel);
+    canvas.addEventListener('pointerleave', leave);
+    canvas.addEventListener('wheel', wheel, { passive: true });
+    canvas.addEventListener('keydown', keydown);
+    canvas.addEventListener('blur', lift);
+    return () => {
+      box.removeEventListener('pointerdown', down, true);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', cancel);
+      canvas.removeEventListener('pointerleave', leave);
+      canvas.removeEventListener('wheel', wheel);
+      canvas.removeEventListener('keydown', keydown);
+      canvas.removeEventListener('blur', lift);
+      setDragKey(null);
+      latest.current.onDragChange?.(null, null);
+    };
+  }, [table]);
+
+  const recenter = () => {
+    setMoved(false);
+    table?.fly(camera, 700);
+  };
 
   return (
-    <div
-      className="cc-slab relative overflow-hidden"
-      style={{ borderRadius: 'var(--cc-radius-board)' }}
-    >
-      <div className="absolute top-2 left-2 right-2 z-10 flex items-start justify-between gap-2 pointer-events-none">
-        <div className="text-xs leading-tight italic rounded-md px-2 py-1" style={{ color: 'var(--cc-bone-soft)', background: 'rgba(10,6,3,0.6)' }}>
-          <span className="hidden sm:inline">Drag to tilt · scroll to zoom · right-drag to pan</span>
-          <span className="sm:hidden">Drag to tilt · pinch to zoom</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setRecenterToken(t => t + 1)}
-          className="cc-tool cc-tool--sm pointer-events-auto"
-          title="Recenter the camera on the cubes"
-        >
-          <LocateFixed size={14} />
-          Recenter
-        </button>
+    <div className="cc-slab overflow-hidden" style={{ borderRadius: 'var(--cc-radius-board)', background: '#0b0704' }}>
+      <div ref={holder} className="cc-board3d" data-ready={table ? 'true' : undefined}>
+        {!table && <p className="cc-board3d__wait" role="status">Setting the table…</p>}
       </div>
-
-      <div style={{ height: 'clamp(340px, min(72svh, 130vw), 860px)' }}>
-        <Canvas
-          frameloop="demand"
-          shadows
-          dpr={[1, 2]}
-          camera={{ fov: 40, near: 0.1, far: 200, position: [0, 16, 14] }}
-          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-          aria-label="Game board in 3D"
-        >
-          <GridSizeContext.Provider value={gridSize}>
-          <Scene
-            board={board}
-            players={players}
-            selectedCube={selectedCube}
-            disconnectedCubes={disconnectedCubes}
-            winningLine={winningLine}
-            moveTargets={moveTargets}
-            cursors={cursors}
-            onCellClick={onCellClick}
-            onCubeHover={onCubeHover}
-            onCubeLeave={onCubeLeave}
-            statuses={statuses || {}}
-            spellTargets={spellTargets}
-            spellColor={spellColor}
-          />
-          <SpellFx3D events={fxEvents} reducedMotion={reducedMotion} />
-          <CameraRig focusRef={focusRef} recenterToken={recenterToken} />
-          </GridSizeContext.Provider>
-        </Canvas>
+      <div ref={labels} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        {cursors.map((c) => (
+          <div key={c.id} data-square={c.key} className="cc-peer" style={{ '--pc': c.player.color }}>{c.player.name}</div>
+        ))}
       </div>
+      <div className="absolute top-2 left-2 right-2 z-10 flex justify-end gap-1.5 pointer-events-none">
+        {view === '3d' && (
+          <button type="button" className="cc-tool cc-tool--sm pointer-events-auto" aria-pressed={closeUp} onClick={() => setCloseUp((on) => !on)} title="Sit down close to the cubes">
+            <ZoomIn size={14} aria-hidden="true" />
+            Close-up
+          </button>
+        )}
+        {moved && (
+          <button type="button" className="cc-tool cc-tool--sm pointer-events-auto" onClick={recenter} title="Bring the board back into view">
+            <LocateFixed size={14} aria-hidden="true" />
+            Recenter
+          </button>
+        )}
+      </div>
+      <p className="sr-only" aria-live="polite">{spot && describe(spot, latest.current)}</p>
     </div>
   );
 };
 
-// ---------------------------------------------------------------------------
-// Camera: orbit controls limited to a tilt above the board, plus a smooth fly
-// to frame the cubes on first show and on "Recenter".
+const ghostLook = (players, index) => lookIndex(players[index]?.color, index);
 
-const MIN_POLAR = 0.12;
-const MAX_POLAR = 1.2; // ~69° from straight down, so the board never goes edge-on
-const VIEW_POLAR = 0.72; // the default tilt
-
-const CameraRig = ({ focusRef, recenterToken }) => {
-  const { camera, gl, invalidate, size } = useThree();
-  const controls = useMemo(() => new OrbitControls(camera, gl.domElement), [camera, gl]);
-  const flight = useRef(null);
-  const gridSize = useContext(GridSizeContext);
-
-  useEffect(() => {
-    const half = gridSize / 2;
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.12;
-    controls.minPolarAngle = MIN_POLAR;
-    controls.maxPolarAngle = MAX_POLAR;
-    controls.minDistance = 5;
-    controls.maxDistance = 45;
-    controls.screenSpacePanning = false; // pan along the table, not the screen
-    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-
-    const onChange = () => {
-      // Keep the camera looking at the board
-      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -half, half);
-      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -half, half);
-      controls.target.y = 0;
-      invalidate();
-    };
-    const onStart = () => { flight.current = null; }; // the player takes over
-    controls.addEventListener('change', onChange);
-    controls.addEventListener('start', onStart);
-    return () => {
-      controls.removeEventListener('change', onChange);
-      controls.removeEventListener('start', onStart);
-      controls.dispose();
-    };
-  }, [controls, invalidate, gridSize]);
-
-  // Fly to frame the cubes on mount and whenever Recenter is pressed
-  const aspect = size.width / Math.max(1, size.height);
-  const firstFrame = useRef(true);
-  useEffect(() => {
-    const win = focusRef.current;
-    const [cx, cz] = cellToWorld((win.top + win.bottom) / 2, (win.left + win.right) / 2, gridSize);
-    const spanW = win.right - win.left + 2;
-    const spanH = win.bottom - win.top + 2;
-    const vFov = THREE.MathUtils.degToRad(camera.fov);
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-    // Distance that fits the window across and (foreshortened by the tilt) down
-    const fitW = (spanW / 2) / Math.tan(hFov / 2);
-    const fitH = (spanH * Math.cos(VIEW_POLAR) / 2 + CUBE_SIZE) / Math.tan(vFov / 2);
-    const dist = THREE.MathUtils.clamp(Math.max(fitW, fitH) * 1.4, controls.minDistance, controls.maxDistance);
-    const target = new THREE.Vector3(cx, 0, cz);
-    const position = new THREE.Vector3(
-      cx,
-      dist * Math.cos(VIEW_POLAR),
-      cz + dist * Math.sin(VIEW_POLAR)
-    );
-    if (firstFrame.current) {
-      firstFrame.current = false;
-      camera.position.copy(position);
-      controls.target.copy(target);
-      controls.update();
-    } else {
-      flight.current = { target, position };
-    }
-    invalidate();
-    // aspect is left out on purpose: resizing shouldn't yank the camera
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recenterToken, camera, controls, focusRef, invalidate]);
-
-  useFrame((_, delta) => {
-    const f = flight.current;
-    if (f) {
-      const k = 1 - Math.exp(-Math.min(delta, 0.05) * 7);
-      camera.position.lerp(f.position, k);
-      controls.target.lerp(f.target, k);
-      if (camera.position.distanceTo(f.position) < 0.01 && controls.target.distanceTo(f.target) < 0.01) {
-        flight.current = null;
-      }
-      invalidate();
-    }
-    controls.update();
-  });
-
-  return null;
+/** A square in words, for screen readers. */
+const describe = (key, { board, players, arcane, moveTargets, placeTargets, spellTargets }) => {
+  const { row, col } = parseCubeKey(key);
+  const owner = findPlayerById(board[key], players);
+  const status = arcane?.statuses[key];
+  return [
+    formatPosition(row, col),
+    owner ? `${owner.name}'s cube` : 'empty',
+    status?.frozen && 'frozen',
+    status?.warded && 'warded',
+    spellTargets?.has(key) && 'the spell can hit it',
+    moveTargets.has(key) && 'you can move here',
+    placeTargets.has(key) && 'you can place here'
+  ].filter(Boolean).join(', ');
 };
 
-// ---------------------------------------------------------------------------
-// Scene: board, highlights, cubes and other players' cursors
-
-const Scene = ({
-  board,
-  players,
-  selectedCube,
-  disconnectedCubes,
-  winningLine,
-  moveTargets,
-  cursors,
-  onCellClick,
-  onCubeHover,
-  onCubeLeave,
-  statuses,
-  spellTargets,
-  spellColor
-}) => {
-  const { gl } = useThree();
-  const [hoverKey, setHoverKey] = useState(null);
-  const reportedKey = useRef(null); // last square sent to onCubeHover
-  const gridSize = useContext(GridSizeContext);
-  const boardTexture = useMemo(() => makeBoardTexture(gridSize), [gridSize]);
-  useEffect(() => () => boardTexture.dispose(), [boardTexture]);
-
-  // Animate new and moved cubes: a moved cube slides from its old square, a
-  // new one drops in. Nothing animates on the first frame (switching to 3D
-  // mid-game shouldn't rain cubes).
-  const prevBoardRef = useRef(null);
-  const origins = useMemo(() => {
-    const prev = prevBoardRef.current;
-    if (!prev) return {};
-    const added = Object.keys(board).filter(k => prev[k] === undefined);
-    const removed = Object.keys(prev).filter(k => board[k] === undefined);
-    const result = {};
-    for (const key of added) {
-      const from = removed.find(r => prev[r] === board[key]);
-      result[key] = from ?? 'drop';
-    }
-    return result;
-  }, [board]);
-  useEffect(() => { prevBoardRef.current = board; }, [board]);
-
-  const winningSet = useMemo(() => new Set(winningLine), [winningLine]);
-  const disconnectedSet = useMemo(() => new Set(disconnectedCubes), [disconnectedCubes]);
-
-  // A finger leaves no hover, so only a mouse or pen gets the hover square
-  const hoverCell = (key, pointerType) => {
-    const shown = pointerType === 'touch' ? null : key;
-    if (key && key !== reportedKey.current) onCubeHover && onCubeHover(key);
-    reportedKey.current = key;
-    if (shown === hoverKey) return;
-    setHoverKey(shown);
-    gl.domElement.style.cursor = shown ? 'pointer' : '';
-  };
-  const leaveBoard = () => {
-    reportedKey.current = null;
-    setHoverKey(null);
-    gl.domElement.style.cursor = '';
-    onCubeLeave && onCubeLeave();
-  };
-  const clickCell = (e, row, col) => {
-    e.stopPropagation();
-    if (e.delta > CLICK_SLOP) return; // that was a camera drag
-    onCellClick(row, col);
-  };
-
-  const half = gridSize / 2;
-
-  return (
-    <>
-      <hemisphereLight args={['#fff1d6', '#2a1c10', 0.75]} />
-      <directionalLight
-        position={[-8, 18, 10]}
-        intensity={1.5}
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-camera-left={-half - 1}
-        shadow-camera-right={half + 1}
-        shadow-camera-top={half + 1}
-        shadow-camera-bottom={-half - 1}
-        shadow-camera-near={1}
-        shadow-camera-far={60}
-        shadow-bias={-0.0005}
-      />
-
-      {/* Board slab, with the grid and labels painted on top */}
-      <mesh position={[0, -0.2, 0]} receiveShadow raycast={() => null}>
-        <boxGeometry args={[gridSize + 2.2, 0.4, gridSize + 2.2]} />
-        <meshStandardMaterial color="#3b2a14" roughness={0.75} />
-      </mesh>
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.001, 0]}
-        receiveShadow
-        onPointerMove={(e) => {
-          e.stopPropagation();
-          const cell = worldToCell(e.point.x, e.point.z, gridSize);
-          hoverCell(cell ? getCubeKey(cell.row, cell.col) : null, e.pointerType);
-        }}
-        onPointerOut={leaveBoard}
-        onClick={(e) => {
-          const cell = worldToCell(e.point.x, e.point.z, gridSize);
-          if (cell) clickCell(e, cell.row, cell.col);
-        }}
-      >
-        <planeGeometry args={[gridSize + 2, gridSize + 2]} />
-        <meshStandardMaterial map={boardTexture} roughness={0.9} />
-      </mesh>
-
-      <MoveTargets keys={moveTargets} />
-      {spellTargets && <MoveTargets keys={spellTargets} color={spellColor || '#a855f7'} opacity={0.55} y={0.02} />}
-      {hoverKey && <HoverMarker cellKey={hoverKey} isTarget={moveTargets.has(hoverKey)} />}
-
-      {Object.entries(board).map(([key, playerId]) => {
-        const player = findPlayerById(playerId, players);
-        if (!player) return null;
-        const { row, col } = parseCubeKey(key);
-        return (
-          <Cube3D
-            key={key}
-            cellKey={key}
-            color={player.color}
-            origin={origins[key]}
-            lifted={selectedCube === key}
-            frozen={Boolean(statuses[key]?.frozen)}
-            warded={Boolean(statuses[key]?.warded)}
-            state={
-              winningSet.has(key) ? 'winning'
-                : disconnectedSet.has(key) ? 'disconnected'
-                  : selectedCube === key ? 'selected'
-                    : null
-            }
-            onPointerMove={(e) => { e.stopPropagation(); hoverCell(key, e.pointerType); }}
-            onClick={(e) => clickCell(e, row, col)}
-          />
-        );
-      })}
-
-      {cursors.map(c => (
-        <Cursor3D key={c.id} row={c.row} col={c.col} color={c.player.color} name={c.player.name} />
-      ))}
-    </>
-  );
-};
-
-// Thin tiles marking where the selected cube can go
-const MoveTargets = ({ keys, color = '#3b82f6', opacity = 0.35, y = 0.01 }) => {
-  const ref = useRef();
-  const { invalidate } = useThree();
-  const gridSize = useContext(GridSizeContext);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    const m = new THREE.Matrix4();
-    let i = 0;
-    for (const key of keys) {
-      const { row, col } = parseCubeKey(key);
-      const [x, z] = cellToWorld(row, col, gridSize);
-      m.makeTranslation(x, y, z);
-      mesh.setMatrixAt(i++, m);
-    }
-    mesh.count = i;
-    mesh.instanceMatrix.needsUpdate = true;
-    invalidate();
-  }, [keys, invalidate, gridSize, y]);
-  return (
-    <instancedMesh
-      ref={ref}
-      args={[sharedGeometries.tile, undefined, GRID_SIZE * GRID_SIZE]}
-      frustumCulled={false}
-      raycast={() => null}
-    >
-      <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} />
-    </instancedMesh>
-  );
-};
-
-const HoverMarker = ({ cellKey, isTarget }) => {
-  const gridSize = useContext(GridSizeContext);
-  const { row, col } = parseCubeKey(cellKey);
-  const [x, z] = cellToWorld(row, col, gridSize);
-  return (
-    <mesh geometry={sharedGeometries.tile} position={[x, 0.015, z]} raycast={() => null}>
-      <meshBasicMaterial color={isTarget ? '#2563eb' : '#0f172a'} transparent opacity={isTarget ? 0.45 : 0.12} depthWrite={false} />
-    </mesh>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// One cube. Its position follows a spring toward its square, so drops bounce,
-// moves slide and the selected cube floats up.
-
-const SPRING = 170;
-const DAMPING = 15;
-const DROP_HEIGHT = 6;
-
-const GLOW = {
-  selected: { color: '#facc15', base: 0.12, pulse: 0.08 },
-  winning: { color: '#ffffff', base: 0.15, pulse: 0.3 },
-  disconnected: { color: '#facc15', base: 0.3, pulse: 0.3 }
-};
-
-const Cube3D = ({ cellKey, color, origin, lifted, state, frozen, warded, onPointerMove, onClick }) => {
-  const ring = useRef();
-  const ref = useRef();
-  const material = useRef();
-  const velocity = useRef(new THREE.Vector3());
-  const { invalidate } = useThree();
-  const gridSize = useContext(GridSizeContext);
-  const { row, col } = parseCubeKey(cellKey);
-  const [x, z] = cellToWorld(row, col, gridSize);
-  const goal = useMemo(() => new THREE.Vector3(x, lifted ? LIFT_Y : REST_Y, z), [x, z, lifted]);
-
-  // Starting point, set once when the cube appears
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (origin === 'drop') {
-      mesh.position.set(x, DROP_HEIGHT, z);
-    } else if (origin) {
-      const from = parseCubeKey(origin);
-      const [fx, fz] = cellToWorld(from.row, from.col, gridSize);
-      mesh.position.set(fx, LIFT_Y, fz);
-    } else {
-      mesh.position.copy(goal);
-    }
-    invalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => { invalidate(); }, [goal, state, invalidate]);
-
-  useFrame(({ clock }, delta) => {
-    const mesh = ref.current;
-    const dt = Math.min(delta, 1 / 30);
-    const pos = mesh.position;
-    const vel = velocity.current;
-    const moving = pos.distanceToSquared(goal) > 1e-6 || vel.lengthSq() > 1e-6;
-    if (moving) {
-      vel.addScaledVector(new THREE.Vector3().subVectors(goal, pos), SPRING * dt);
-      vel.multiplyScalar(Math.max(0, 1 - DAMPING * dt));
-      pos.addScaledVector(vel, dt);
-      // Land on the board, don't sink into it
-      if (pos.y < REST_Y && vel.y < 0) { pos.y = REST_Y; vel.y *= -0.35; }
-      invalidate();
-    }
-
-    const glow = state ? GLOW[state] : null;
-    const mat = material.current;
-    if (glow) {
-      mat.emissive.set(glow.color);
-      mat.emissiveIntensity = glow.base + glow.pulse * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 5));
-      if (glow.pulse) invalidate();
-      if (state === 'winning') {
-        // The winning line sways and hops in turn
-        mesh.rotation.y = Math.sin(clock.elapsedTime * 2.2) * 0.25;
-        mesh.position.y = goal.y + Math.max(0, Math.sin(clock.elapsedTime * 4 - (x + z) * 0.8)) * 0.35;
-      }
-    } else if (frozen) {
-      mat.emissive.set('#7dd3fc');
-      mat.emissiveIntensity = 0.35;
-    } else if (mat.emissiveIntensity !== 0) {
-      mat.emissiveIntensity = 0;
-      mesh.rotation.y = 0;
-    }
-    // The ward's rune ring turns around the cube
-    if (ring.current) {
-      ring.current.rotation.z = clock.elapsedTime * 1.6;
-      invalidate();
-    }
-  });
-
-  return (
-    <mesh
-      ref={ref}
-      geometry={sharedGeometries.cube}
-      castShadow
-      receiveShadow
-      onPointerMove={onPointerMove}
-      onClick={onClick}
-    >
-      <meshStandardMaterial ref={material} color={color} roughness={0.4} metalness={0.05} emissiveIntensity={0} />
-      {frozen && (
-        <mesh scale={1.12} raycast={() => null}>
-          <boxGeometry args={[CUBE_SIZE, CUBE_SIZE, CUBE_SIZE]} />
-          <meshStandardMaterial color="#e0f2fe" transparent opacity={0.45} roughness={0.1} metalness={0.2} emissive="#38bdf8" emissiveIntensity={0.25} />
-        </mesh>
-      )}
-      {warded && (
-        <mesh ref={ring} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
-          <torusGeometry args={[CUBE_SIZE * 0.78, 0.045, 8, 40]} />
-          <meshStandardMaterial color="#facc15" emissive="#facc15" emissiveIntensity={0.8} />
-        </mesh>
-      )}
-    </mesh>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// Spell effects in 3D: simpler than the 2D particles. A glowing burst and a
-// flash of light where the spell lands (Fireball falls in first). With reduced
-// motion, only a short fade.
-
-const BURST = {
-  fireball: { color: '#f97316', size: 1.8, delay: 0.28 },
-  frost: { color: '#7dd3fc', size: 1.2, delay: 0 },
-  ward: { color: '#facc15', size: 1.3, delay: 0 },
-  thaw: { color: '#bae6fd', size: 1.1, delay: 0 }
-};
-const BURST_TIME = 0.6;
-
-const SpellFx3D = ({ events, reducedMotion }) => {
-  const shown = events.filter(e => e.key && BURST[e.kind]);
-  return shown.map(e => <Burst3D key={e.id} fx={e} reducedMotion={reducedMotion} />);
-};
-
-const Burst3D = ({ fx, reducedMotion }) => {
-  const { invalidate } = useThree();
-  const gridSize = useContext(GridSizeContext);
-  const { row, col } = parseCubeKey(fx.key);
-  const [x, z] = cellToWorld(row, col, gridSize);
-  const spec = BURST[fx.kind];
-  const shell = useRef();
-  const light = useRef();
-  const bolt = useRef();
-  const start = useRef(null);
-
-  useFrame(({ clock }) => {
-    if (start.current === null) start.current = clock.elapsedTime;
-    const t = clock.elapsedTime - start.current;
-    const delay = reducedMotion ? 0 : spec.delay;
-    // Fireball: a glowing ball drops onto the square
-    if (bolt.current) {
-      const k = Math.min(1, t / Math.max(delay, 0.01));
-      bolt.current.visible = k < 1;
-      bolt.current.position.set(x - (1 - k) * 4, REST_Y + (1 - k) * 7, z - (1 - k) * 2);
-    }
-    const p = Math.max(0, (t - delay) / BURST_TIME);
-    if (shell.current) {
-      shell.current.visible = t >= delay && p < 1;
-      const scale = reducedMotion ? spec.size : 0.3 + spec.size * (1 - Math.pow(1 - p, 3));
-      shell.current.scale.setScalar(scale);
-      shell.current.material.opacity = 0.7 * (1 - p);
-    }
-    if (light.current) light.current.intensity = t >= delay ? 6 * (1 - p) : 0;
-    if (p < 1) invalidate();
-  });
-
-  return (
-    <group>
-      {fx.kind === 'fireball' && !reducedMotion && (
-        <mesh ref={bolt} raycast={() => null}>
-          <sphereGeometry args={[0.32, 16, 12]} />
-          <meshBasicMaterial color="#fdba74" />
-        </mesh>
-      )}
-      <mesh ref={shell} position={[x, REST_Y, z]} visible={false} raycast={() => null}>
-        <sphereGeometry args={[0.6, 24, 16]} />
-        <meshBasicMaterial color={spec.color} transparent opacity={0.7} depthWrite={false} />
-      </mesh>
-      <pointLight ref={light} position={[x, REST_Y + 0.8, z]} color={spec.color} intensity={0} distance={5} />
-    </group>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// Another player's live cursor: a bobbing marker and their name over a square
-
-const Cursor3D = ({ row, col, color, name }) => {
-  const ref = useRef();
-  const { invalidate } = useThree();
-  const gridSize = useContext(GridSizeContext);
-  const [x, z] = cellToWorld(row, col, gridSize);
-  const label = useMemo(() => makeLabelTexture(name, color), [name, color]);
-  useEffect(() => () => label.texture.dispose(), [label]);
-
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    ref.current.position.y = 1.5 + Math.sin(clock.elapsedTime * 3) * 0.12;
-    invalidate();
-  });
-
-  return (
-    <group position={[x, 0, z]}>
-      <group ref={ref} position={[0, 1.5, 0]}>
-        <mesh rotation={[Math.PI, 0, 0]} geometry={sharedGeometries.cursor} raycast={() => null}>
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.3} />
-        </mesh>
-        <sprite position={[0, 0.7, 0]} scale={[label.aspect * 0.45, 0.45, 1]} raycast={() => null}>
-          <spriteMaterial map={label.texture} depthTest={false} transparent />
-        </sprite>
-      </group>
-    </group>
-  );
+/** Keeps other players' name tags above their squares as the camera moves. */
+const placeLabels = (table, layer) => {
+  if (!table || !layer) return;
+  for (const el of layer.children) {
+    const { x, y, size } = table.locate(el.dataset.square);
+    el.style.transform = `translate(${x}px, ${y - size * 0.5}px) translate(-50%, -100%)`;
+  }
 };
 
 export default Board3D;

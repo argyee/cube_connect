@@ -57,6 +57,17 @@ const GameMessages = ({
     );
   }
 
+  // Online, always say something: if this line came and went with every turn,
+  // the board below it would jump just as you go to tap a square
+  if (isOnlineMode) {
+    return (
+      <div className="cc-msg">
+        <AlertCircle size={16} className="flex-shrink-0" />
+        <span>Your turn: tap a square to place a cube</span>
+      </div>
+    );
+  }
+
   return null;
 };
 
