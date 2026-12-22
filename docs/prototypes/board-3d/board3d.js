@@ -778,12 +778,13 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
         void main(){ vec3 d=normalize(vD); float a=atan(d.x,-d.z), e=asin(clamp(d.y,-1.,1.));
           vec4 t=texture2D(room,vec2(a/6.2831+.5,e/3.1416+.5));
           vec3 c=t.rgb+t.a*fire*vec3(1.,.36,.085);
-          // distant candles and a lantern, as out-of-focus discs
+          // distant candles: a small soft flame and the light it throws on the wall
           for(int i=0;i<11;i++){ float k=float(i); 
             vec2 at=vec2(-2.75+k*.52+h21(vec2(k,1.))*.3,-.15+h21(vec2(k,4.))*.22);
-            float size=.016+.017*h21(vec2(k,9.)); float r=length((vec2(a,e)-at)*vec2(cos(e),1.))/size;
+            vec2 o=(vec2(a,e)-at)*vec2(cos(e),1.); float size=.8+.5*h21(vec2(k,9.)); float r=length(o)/size;
             float slow=.8+.2*sin(time*(.5+h21(vec2(k,6.))*.6)+k*2.4);
-            c+=vec3(1.,.56,.2)*slow*(.055+.10*h21(vec2(k,3.)))*(smoothstep(1.,.8,r)*(.75+.25*r)+.10*exp(-r*r*.12)); }
+            float flame=exp(-dot(o*vec2(1.7,1.),o*vec2(1.7,1.))/(size*size*.00007));
+            c+=slow*(.6+.4*h21(vec2(k,3.)))*(vec3(1.,.55,.2)*flame*.42+vec3(1.,.42,.12)*(.045*exp(-r*r*900.)+.028*exp(-r*22.))); }
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
           gl_FragColor.rgb+=(h21(gl_FragCoord.xy*.013+fract(time))-.5)/170.; // hides banding in the dark
