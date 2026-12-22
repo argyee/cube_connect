@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createFx } from './fx3d.js';
 
 export const PLAYERS = [
   { name: 'Blue', color: '#3b82f6', body: '#1c62d8', emblem: 'compass' },
   { name: 'Red', color: '#ef4444', body: '#c81d1f', emblem: 'shield' },
   { name: 'Green', color: '#22c55e', body: '#12913d', emblem: 'dragon' },
-  { name: 'Amber', color: '#f59e0b', body: '#f0a000', emblem: 'sun' },
+  { name: 'Amber', color: '#f59e0b', body: '#ffb300', emblem: 'sun', ink: '#4a2200' },
   { name: 'Purple', color: '#8b5cf6', body: '#6a35d8', emblem: 'moon' },
   { name: 'Pink', color: '#ec4899', body: '#d92a83', emblem: 'rose' }
 ];
@@ -53,7 +54,7 @@ const NOISE = /* glsl */ `
 
 // Wood with the grain along x. rgb is the colour, alpha the height of the surface.
 const WOOD = /* glsl */ `
-  uniform vec3 cDark,cMid,cLight; uniform float span,planks;
+  uniform vec3 cDark,cMid,cLight; uniform float span,planks,fine;
   void main(){
     vec2 p=vUv*span; float seam=1.; 
     if(planks>0.){
@@ -68,9 +69,10 @@ const WOOD = /* glsl */ `
     float ring=.5+.5*sin((p.y*1.15+warp*2.1)*6.2831);
     ring=pow(ring,1.6);
     float fiber=fbm(vec2(p.x*.8,p.y*(planks>0.?15.:34.)));
-    float pore=smoothstep(.62,.9,vn(vec2(p.x*1.6,p.y*(planks>0.?30.:70.))))*smoothstep(.35,.7,fbm(p*vec2(.8,5.)+9.));
+    fiber=mix(fiber,fbm(vec2(p.x*7.,p.y*64.)+4.)*.8+fiber*.2,fine); // short fibres, for wood seen from close by
+    float pore=smoothstep(.62,.9,vn(vec2(p.x*(1.6+fine*2.6),p.y*(planks>0.?30.:70.))))*smoothstep(.35,.7,fbm(p*vec2(.8,5.)+9.));
     float tone=fbm(p*vec2(.25,.5)+40.);
-    vec3 c=mix(cDark,cMid,clamp(ring*.55+fiber*.75-.12,0.,1.));
+    vec3 c=mix(cDark,cMid,clamp(ring*(.55-.33*fine)+fiber*(.75+.4*fine)-.12,0.,1.));
     c=mix(c,cLight,pow(clamp(fiber*.9+tone*.55-.42,0.,1.),1.5)*.9);
     c*=1.-pore*.55; c*=mix(.12,1.,seam);
     gl_FragColor=vec4(c,(.55+fiber*.35-pore*.5)*seam);
@@ -90,6 +92,11 @@ const ROUGH = /* glsl */ `
 const METAL = /* glsl */ `
   void main(){ float s=fbm(vUv*9.), k=smoothstep(.72,.8,vn(vUv*vec2(9.,420.)))*.07+smoothstep(.75,.82,vn(vUv.yx*vec2(7.,390.)+5.))*.05;
     gl_FragColor=vec4(1.,clamp(.24+s*.42+k,0.,1.),1.,1.); }`;
+
+// Felt: a mat of short fibres lying every way.
+const FELT = /* glsl */ `
+  void main(){ float s=0.; for(int i=0;i<7;i++){ float a=float(i)*.9; mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); s+=vn(m*vUv*vec2(46.,230.)+float(i)*7.); }
+    float v=.55+(s/7.-.5)*1.9+(fbm(vUv*5.)-.5)*.35; gl_FragColor=vec4(vec3(v),1.); }`;
 
 // The room round the table, seen far out of focus. x is the compass direction
 // (0 is straight ahead), y the height above the horizon, both in radians.
@@ -171,8 +178,8 @@ const makeBaker = (renderer) => {
 
 const linear = (hex) => new THREE.Color(hex); // three converts hex to linear for us
 
-const makeWood = (bake, { dark, mid, light, span, planks = 0, lo, hi, size, strength }) => {
-  const map = bake(WOOD, { cDark: linear(dark), cMid: linear(mid), cLight: linear(light), span, planks }, size, true);
+const makeWood = (bake, { dark, mid, light, span, planks = 0, fine = 0, lo, hi, size, strength }) => {
+  const map = bake(WOOD, { cDark: linear(dark), cMid: linear(mid), cLight: linear(light), span, planks, fine }, size, true);
   const px = new THREE.Vector2(1 / size, 1 / size);
   return {
     map,
@@ -318,11 +325,21 @@ export const drawEmblem = (ctx, id, size) => {
 };
 
 /** Colour, height and metal/roughness maps for one player's cubes. */
-const makeCubeMaps = (bake, player, S, index) => {
+const makeCubeMaps = (bake, player, S, index, bold) => {
   const r = rand(77 + index);
   const [mask, mx] = canvasOf(S);
-  mx.translate(S * 0.17, S * 0.17);
-  drawEmblem(mx, player.emblem, S * 0.66);
+  if (bold) {
+    // small screens: a bigger emblem with heavier lines
+    const w = S * (player.emblem === 'rose' ? 0.001 : 0.011); // the rose closes up if its lines get heavier
+    for (let i = 0; i < 8; i++) {
+      mx.setTransform(1, 0, 0, 1, S * 0.11 + Math.cos(i * 0.785) * w, S * 0.11 + Math.sin(i * 0.785) * w);
+      drawEmblem(mx, player.emblem, S * 0.78);
+    }
+    mx.resetTransform();
+  } else {
+    mx.translate(S * 0.17, S * 0.17);
+    drawEmblem(mx, player.emblem, S * 0.66);
+  }
   const [caps, cx] = canvasOf(S);
   cx.fillStyle = '#fff';
   for (let i = 0; i < 4; i++) {
@@ -330,8 +347,8 @@ const makeCubeMaps = (bake, player, S, index) => {
     cx.translate(S / 2, S / 2);
     cx.rotate((i * Math.PI) / 2);
     cx.translate(-S / 2, -S / 2);
-    const a = S * 0.26;
-    const k = S * 0.085;
+    const a = S * (bold ? 0.2 : 0.26);
+    const k = S * (bold ? 0.066 : 0.085);
     cx.beginPath();
     cx.moveTo(-2, -2);
     cx.lineTo(a, -2);
@@ -395,11 +412,11 @@ const makeCubeMaps = (bake, player, S, index) => {
   x.fillStyle = g;
   x.fillRect(0, 0, S, S);
   drawCracks(x, 'rgba(0,0,0,.55)');
-  x.shadowColor = 'rgba(0,0,0,.85)';
+  x.shadowColor = player.ink ? 'rgba(60,25,0,.5)' : 'rgba(0,0,0,.85)';
   x.shadowBlur = S * 0.022;
   for (let i = 0; i < 2; i++) {
     x.drawImage(tint(caps, '#d3d6dc'), 0, 0);
-    x.drawImage(tint(mask, '#fff3d2'), 0, 0);
+    x.drawImage(tint(mask, player.ink || '#fff3d2'), 0, 0);
   }
   const map = new THREE.CanvasTexture(col);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -434,7 +451,7 @@ const makeCubeMaps = (bake, player, S, index) => {
   o.fillRect(0, 0, S, S);
   speckle(o, 120, 0.05, (t) => `rgba(255,${t < 0.5 ? 60 : 150},0,.12)`);
   o.drawImage(tint(caps, 'rgb(255,92,235)'), 0, 0);
-  o.drawImage(tint(mask, 'rgb(255,96,95)'), 0, 0);
+  o.drawImage(tint(mask, player.ink ? 'rgb(255,150,0)' : 'rgb(255,96,95)'), 0, 0);
   const mr = new THREE.CanvasTexture(orm);
 
   // the metal alone, in gold, for cubes in a winning line
@@ -650,6 +667,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   const bake = makeBaker(renderer);
   const T = lite ? 1024 : 2048;
   const walnut = makeWood(bake, { dark: '#27160d', mid: '#5e3623', light: '#8f6440', span: 12, lo: 0.36, hi: 0.7, size: T, strength: 0.8 });
+  const rail = makeWood(bake, { dark: '#27160d', mid: '#553120', light: '#7d5637', span: 8, fine: 1, lo: 0.36, hi: 0.66, size: lite ? 1024 : 1536, strength: 0.6 });
+  const baize = bake(FELT, {}, 512);
   const oak = makeWood(bake, { dark: '#17100b', mid: '#33211a', light: '#4a382b', span: 26, planks: 3.2, lo: 0.42, hi: 0.8, size: T, strength: 0.7 });
   const patina = bake(METAL, {}, 512);
 
@@ -721,6 +740,14 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
           float ao=1.; vec3 bounce=vec3(0.); { ${body} }
           reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*ao;
           reflectedLight.directDiffuse*=mix(.45,1.,ao); reflectedLight.directSpecular*=ao;
+          ${kind === 'cube' ? `// candlelight is orange: let the paint keep most of its own colour, and tame the glare on top
+          { vec3 lit=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.004)); float lum=dot(lit,vec3(.3,.5,.2));
+            reflectedLight.directDiffuse=mix(reflectedLight.directDiffuse,diffuseColor.rgb*lum,.85);
+            float matte=1.-metalnessFactor; reflectedLight.directSpecular*=1.-.75*matte;
+            #ifdef USE_CLEARCOAT
+              clearcoatSpecularDirect*=1.-.75*matte;
+            #endif
+          }` : ''}
           reflectedLight.indirectDiffuse+=bounce*(diffuseColor.rgb+.04)*3.;
           #ifdef USE_CLEARCOAT
             clearcoatSpecularIndirect*=ao; clearcoatSpecularDirect*=ao;
@@ -738,9 +765,9 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   const mats = {
     wells: withOcclusion(wood('#ffffff', { vertexColors: true, clearcoat: 0.15, clearcoatRoughness: 0.5 }), 'board'),
     band: withOcclusion(wood('#75665c'), 'board'),
-    frame: wood('#c9b8ab'),
-    tray: wood('#a08a7c'),
-    felt: new THREE.MeshStandardMaterial({ color: '#2b1710', roughness: 0.95 }),
+    frame: wood('#d8c8bb', rail),
+    tray: wood('#b09a8c', rail),
+    felt: new THREE.MeshPhysicalMaterial({ color: '#33191a', map: baize, bumpMap: baize, bumpScale: 1.2, roughness: 1, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color('#5a3530') }),
     brass: new THREE.MeshStandardMaterial({ color: '#e0ad55', metalness: 1, roughness: 0.62, roughnessMap: patina }),
     table: withOcclusion(new THREE.MeshStandardMaterial({ ...oak, color: '#c9b3a2', normalScale: new THREE.Vector2(0.4, 0.4) }), 'table'),
     tableEdge: new THREE.MeshStandardMaterial({ ...oak, color: '#8b7768' }),
@@ -755,11 +782,11 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
 
   const cubeGeo = makeCubeGeometry();
   const cubeMats = PLAYERS.map((p, i) => {
-    const { map, normalMap, mr, gold } = makeCubeMaps(bake, p, lite ? 384 : 512, i);
+    const { map, normalMap, mr, gold } = makeCubeMaps(bake, p, lite ? 384 : 512, i, lite);
     const m = withOcclusion(
       new THREE.MeshPhysicalMaterial({
         map, normalMap, roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: 1,
-        clearcoat: 0.7, clearcoatRoughness: 0.16, envMapIntensity: 1.25
+        clearcoat: 0.45, clearcoatRoughness: 0.2, envMapIntensity: 1.1
       }),
       'cube'
     );
@@ -806,6 +833,13 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     const edge = new THREE.Mesh(sweep(hx, hz, [...arc(0, TABLE - 0.35, 0.35, 0.35, 90, 0, 8), [0.35, TABLE - 1.1], [0.2, TABLE - 1.25], [0.2, TABLE - 2.2]], { scale: 26 }), mats.tableEdge);
     fixed.add(m, edge);
   };
+
+  // the floorboards, for the 2D view, which looks straight past the table's edge
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: oak.map, color: '#3a2c22', roughness: 1 }));
+  for (let i = 0; i < 4; i++) ground.geometry.attributes.uv.setXY(i, (i % 2) * 6, (i >> 1) * 6);
+  ground.position.y = TABLE - 9;
+  ground.visible = false;
+  scene.add(ground);
 
   /* a few things left on the table, well clear of the board */
   const turned = (pts, mat) => new THREE.Mesh(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), 48), mat);
@@ -933,7 +967,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     halo.scale.setScalar(7);
     g.add(flame, halo);
     group.add(g);
-    candles.push({ mat, halo, seed: candles.length * 3.7 });
+    candles.push({ mat, halo, flame, top: new THREE.Vector3(x, TABLE + h + 0.7, z), seed: candles.length * 3.7 });
   };
   const candleLights = [0, 1].map(() => {
     const l = new THREE.PointLight('#ff9d45', 0, 40, 1.7);
@@ -972,17 +1006,23 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
 
   /* tweens */
   const tweens = new Set();
-  const tween = (ms, step, { delay = 0, curve = ease.out } = {}) =>
+  const tween = (ms, step, { delay = 0, curve = ease.out, quiet = false } = {}) =>
     new Promise((done) => {
       if (still) {
         step(1);
         dirty = shadowsDirty = true;
         return done();
       }
-      tweens.add({ start: performance.now() + delay, ms, step, curve, done });
+      tweens.add({ start: performance.now() + delay, ms, step, curve, done, quiet }); // quiet: nothing that casts a shadow moves
     });
   let dirty = true;
   let shadowsDirty = true;
+
+  /* the candles answer big moments, and heavy things shake the table a little */
+  const mood = { flare: 0, hush: 0, shake: 0 };
+  const flare = (power, ms) => tween(ms, (t) => (mood.flare = power * Math.sin(Math.min(1, t * 1.02) * Math.PI)), { curve: (t) => t, quiet: true });
+  const shake = (amount) => still || (mood.shake = Math.max(mood.shake, amount));
+  const fx = createFx({ scene, still, lite, tween, noise: NOISE, size: CUBE, floor: WELL, rest: REST, cubeGeo, cellPos, flare, shake });
 
   const setOcc = (key, player, amount) => {
     const [r, c] = key.split(',').map(Number);
@@ -1029,8 +1069,11 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       t.add(m);
       return m;
     };
-    add(new THREE.PlaneGeometry(hx * 2, hz * 2).rotateX(-Math.PI / 2), mats.felt, false).position.y = 0.1;
-    add(sweep(hx, hz, [[0, 0.1], [0, 0.28], ...arc(0.13, 0.28, 0.13, 0.09, 180, 0, 8), [0.27, 0.12], ...arc(0.27, 0.05, 0.07, 0.07, 90, 0, 4), [0.34, 0]]), mats.tray, true);
+    const lining = new THREE.PlaneGeometry(hx * 2, hz * 2).rotateX(-Math.PI / 2);
+    const uv = lining.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * hx * 0.7, uv.getY(i) * hz * 0.7);
+    add(lining, mats.felt, false).position.y = 0.1;
+    add(sweep(hx, hz, [[0, 0.1], [0, 0.28], ...arc(0.13, 0.28, 0.13, 0.09, 180, 0, 8), [0.27, 0.12], ...arc(0.27, 0.05, 0.07, 0.07, 90, 0, 4), [0.34, 0]], { scale: 8 }), mats.tray, true);
     add(sweep(hx, hz, [[-0.02, 0.27], [0, 0.3], ...arc(0.13, 0.285, 0.145, 0.105, 180, 0, 8), [0.29, 0.14]], { arm: 0.75 }), mats.brass, false);
     t.position.set(cx, TABLE, cz);
     fixed.add(t);
@@ -1049,6 +1092,10 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     cubes.clear();
     pools.length = 0;
     clearMarks();
+    fx.clear();
+    Object.assign(mood, { flare: 0, hush: 0, shake: 0 });
+    statuses.clear();
+    hasted = 0;
     selected = null;
 
     occData = new Uint8Array((N + 2) * (N + 2) * 4);
@@ -1062,7 +1109,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
 
     mesh(makeWells(N), mats.wells, false);
     mesh(sweep(H, H, [[0, 0], [BAND, 0]]), mats.band, false);
-    mesh(sweep(H, H, FRAME), mats.frame);
+    mesh(sweep(H, H, FRAME, { scale: 8 }), mats.frame);
     // two brass lines let into the wood: one round the squares, one round the letters
     mesh(sweep(H, H, [[0.03, 0], [0.04, 0.012], [0.075, 0.012], [0.085, 0]]), mats.brass, false);
     mesh(sweep(H, H, [[BAND, 0], [BAND + 0.01, 0.022], [BAND + 0.09, 0.022], [BAND + 0.1, 0]]), mats.brass, false);
@@ -1163,6 +1210,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   /** Puts every cube where the game says it is. With `drop`, they rain in. */
   const setCubes = (board, left, { drop = false } = {}) => {
     dim(1);
+    mood.hush = 0;
+    statuses.clear();
     cubeLayer.clear();
     cubes.clear();
     occData.fill(0);
@@ -1200,16 +1249,43 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     dirty = shadowsDirty = true;
   };
 
-  const hop = (m, from, to, height, ms) => {
+  // up and over, a short hang above the square, then a proper drop
+  const hop = (m, from, to, height, ms, streak) => {
     const spin = m.rotation.y;
+    const over = to.clone().setY(Math.max(to.y + 1.15, from.y + height * 0.35));
+    let landed = false;
     return tween(ms, (t) => {
-      const e = ease.inOut(Math.min(1, t / 0.8));
-      m.position.lerpVectors(from, to, e);
-      const settle = t > 0.8 ? Math.sin(((t - 0.8) / 0.2) * Math.PI) * 0.05 : 0;
-      m.position.y += Math.sin(e * Math.PI) * height + settle;
-      m.rotation.x = Math.sin(e * Math.PI) * 0.35;
+      const e = ease.inOut(Math.min(1, t / 0.62));
+      if (t < 0.62) {
+        m.position.lerpVectors(from, over, e);
+        m.position.y += Math.sin(e * Math.PI) * height * 0.7;
+      } else {
+        const f = Math.min(1, (t - 0.62) / 0.16);
+        const b = t > 0.78 ? (t - 0.78) / 0.22 : 0;
+        m.position.copy(to);
+        m.position.y += (over.y - to.y) * (1 - f * f) + Math.sin(b * Math.PI) * 0.07 * (1 - b);
+        m.rotation.z = b ? Math.sin(b * 9) * 0.035 * (1 - b) : 0;
+      }
+      m.rotation.x = Math.sin(e * Math.PI) * 0.3;
       m.rotation.y = spin * (1 - e);
+      if (streak && t < 0.78) fx.trail(m.position);
+      if (t >= 0.78 && !landed) {
+        landed = true;
+        thud(m, to);
+      }
     }, { curve: (t) => t });
+  };
+
+  /** The board feels a cube land: dust, a small knock, and its neighbours jump. */
+  const thud = (m, at) => {
+    if (still) return;
+    fx.puff(at);
+    shake(0.035);
+    cubes.forEach((o) => {
+      const d = o.position.distanceTo(at);
+      if (o === m || d > 1.6 || o === cubes.get(selected)) return;
+      tween(200, (t) => (o.position.y = REST + Math.sin(t * Math.PI) * 0.045 * (1.7 - d)), { curve: (t) => t });
+    });
   };
 
   const place = async (key, player) => {
@@ -1217,8 +1293,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     cubes.set(key, m);
     const to = cellPos(key);
     const dist = m.position.distanceTo(to);
-    tween(300, (t) => cubes.get(key) === m && setOcc(key, player, t), { delay: 430 });
-    await hop(m, m.position.clone(), to, 2 + dist * 0.12, 720);
+    tween(200, (t) => cubes.get(key) === m && setOcc(key, player, t), { delay: 520 });
+    await hop(m, m.position.clone(), to, 2 + dist * 0.12, 820, hasted-- > 0);
     if (cubes.get(key) === m) markLast(key);
   };
   const move = async (from, to) => {
@@ -1227,16 +1303,21 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     selected = null;
     cubes.delete(from);
     cubes.set(to, m);
+    if (statuses.has(from)) {
+      statuses.set(to, statuses.get(from)); // a ward travels with its cube
+      statuses.delete(from);
+    }
     tween(200, (t) => !cubes.has(from) && setOcc(from, player, 1 - t));
-    tween(260, (t) => cubes.get(to) === m && setOcc(to, player, t), { delay: 380 });
+    tween(260, (t) => cubes.get(to) === m && setOcc(to, player, t), { delay: 480 });
     const a = m.position.clone();
     const b = cellPos(to);
-    await hop(m, a, b, 0.7 + a.distanceTo(b) * 0.12, 620);
+    await hop(m, a, b, 0.7 + a.distanceTo(b) * 0.12, 760, hasted-- > 0);
     if (cubes.get(to) === m) markLast(to);
   };
 
   /* picking a cube up */
   let selected = null;
+  const LIFT = 0.85;
   const select = (key) => {
     const was = selected;
     selected = key;
@@ -1244,15 +1325,79 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       const m = k && cubes.get(k);
       if (!m) continue;
       const y0 = m.position.y;
-      const y1 = up ? REST + 0.62 : REST;
+      const y1 = up ? REST + LIFT : REST;
+      const lean = m.rotation.x;
+      if (up) fx.puff(cellPos(k), 0.5);
       const player = m.userData.player;
-      tween(260, (t) => {
+      tween(up ? 340 : 200, (t) => {
         if (cubes.get(k) !== m) return;
         m.position.y = y0 + (y1 - y0) * t;
+        m.rotation.x = lean + ((up ? 0.16 : 0) - lean) * t;
+        if (!up) m.rotation.z *= 1 - t;
         setOcc(k, player, up ? 1 - t * 0.75 : 0.25 + t * 0.75);
-      });
+      }).then(() => !up && cubes.get(k) === m && thud(m, cellPos(k)));
     }
   };
+
+  /* spells. Statuses live on the cube itself, so they go where it goes. */
+  const statuses = new Map(); // "row,col" -> { frozen, warded } groups
+  let hasted = 0;
+  const setStatus = (key, kind, on, { instant = false } = {}) => {
+    const m = cubes.get(key);
+    const has = statuses.get(key) || {};
+    if (!m || !!has[kind] === !!on) return;
+    if (on) {
+      has[kind] = kind === 'frozen' ? fx.freeze(instant) : fx.ward(instant);
+      m.add(has[kind]);
+    } else {
+      has[kind].removeFromParent();
+      has[kind].userData.end?.();
+      delete has[kind];
+      if (!instant) (kind === 'frozen' ? fx.thaw : fx.wardEnd)(m.position);
+    }
+    statuses.set(key, has);
+    dirty = shadowsDirty = true;
+  };
+  /** Plays a spell. target is a square, or for Haste the caster. Resolves when it has landed. */
+  const cast = async (spell, target) => {
+    if (spell === 'haste') {
+      hasted = 2;
+      return fx.haste(N / 2 + 0.06, [...(pools[target] || [])]);
+    }
+    const m = cubes.get(target);
+    if (spell === 'ward') {
+      fx.wardCast(m.position);
+      setStatus(target, 'warded', true);
+      return tween(700, () => {}, { quiet: true });
+    }
+    if (spell === 'frost') {
+      await fx.frostCast(m.position);
+      if (cubes.get(target) === m) setStatus(target, 'frozen', true);
+      return tween(700, () => {}, { quiet: true });
+    }
+    const { player } = m.userData;
+    const near = candles.map((c) => c.top).sort((a, b) => a.distanceTo(m.position) - b.distanceTo(m.position))[0];
+    const hot = withOcclusion(cubeMats[player].clone(), 'cube');
+    m.material = hot;
+    await fx.fireball(m, near.clone(), cubeTintOf(player), {
+      char: (t) => {
+        hot.color.setScalar(1 - 0.93 * t);
+        hot.emissive.set('#ff4a0a');
+        hot.emissiveIntensity = 0.7 * Math.sin(t * Math.PI);
+      },
+      gone: () => {
+        if (cubes.get(target) === m) cubes.delete(target);
+        statuses.delete(target);
+        m.removeFromParent();
+        hot.dispose();
+        setOcc(target, null, 0);
+        if (lastMark.visible && lastMark.position.distanceTo(cellPos(target, WELL)) < 0.1) markLast(null);
+        dirty = shadowsDirty = true;
+      }
+    });
+  };
+  const cubeTintOf = (p) => linear(PLAYERS[p].body);
+
   /** A cube that can't be lifted rattles, and the cubes it holds in place glow. */
   const refuse = (key, others = []) => {
     const m = cubes.get(key);
@@ -1301,23 +1446,43 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   const dotFlat = new THREE.PlaneGeometry(0.32, 0.32).rotateX(-Math.PI / 2);
   const ringMarks = new THREE.InstancedMesh(flat, ringMat, 400);
   const dotMarks = new THREE.InstancedMesh(dotFlat, dotMat, 400);
+  // a spell's targets: a bright band round the top of the cube, with a dark edge so it shows on any colour
+  const [aimC, ax] = canvasOf(128);
+  for (const [w, c] of [[22, 'rgba(20,8,2,.75)'], [13, '#fff']]) {
+    ax.lineWidth = w;
+    ax.strokeStyle = c;
+    ax.beginPath();
+    ax.roundRect(13, 13, 102, 102, 20);
+    ax.stroke();
+  }
+  const aimMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(aimC), transparent: true, depthWrite: false, toneMapped: false });
+  const aimMarks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), aimMat, 400);
   const lastMark = new THREE.Mesh(flat, glow(ringTex, 0.5));
   const cursor = new THREE.Mesh(flat, glow(ringTex, 1));
-  for (const m of [ringMarks, dotMarks]) {
+  for (const m of [ringMarks, dotMarks, aimMarks]) {
     m.frustumCulled = false;
     m.count = 0;
   }
   lastMark.visible = cursor.visible = false;
-  scene.add(ringMarks, dotMarks, lastMark, cursor);
-  const fill = (inst, keys) => {
+  scene.add(ringMarks, dotMarks, aimMarks, lastMark, cursor);
+  const fill = (inst, keys, y = WELL + 0.008) => {
     const mat4 = new THREE.Matrix4();
-    keys.forEach((k, i) => inst.setMatrixAt(i, mat4.setPosition(cellPos(k, WELL + 0.008))));
+    keys.forEach((k, i) => inst.setMatrixAt(i, mat4.setPosition(cellPos(k, y))));
     inst.count = keys.length;
     inst.instanceMatrix.needsUpdate = true;
     dirty = true;
   };
-  /** rings: where the lifted cube can go. dots: where a new cube can go. */
-  const setMarks = ({ rings = [], dots = [] }) => {
+  /** rings: where the lifted cube can go. dots: where a new cube can go. aim: cubes a spell can hit. */
+  const setMarks = ({ rings = [], dots = [], aim = [], color = '#ffcf73' }) => {
+    aimMat.color.set(color);
+    fill(aimMarks, aim, REST + CUBE / 2 + 0.04);
+    // cubes the spell can't touch step back
+    const hit = new Set(aim);
+    cubes.forEach((m, k) => {
+      const { player } = m.userData;
+      if (m.material === cubeMats[player] && aim.length && !hit.has(k)) m.material = shadeMats[player];
+      else if (m.material === shadeMats[player] && (!aim.length || hit.has(k))) m.material = cubeMats[player];
+    });
     fill(ringMarks, rings);
     fill(dotMarks, dots);
   };
@@ -1351,14 +1516,14 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     dirty = true;
   };
 
+  const shadeMats = cubeMats.map((m) => {
+    const s = withOcclusion(m.clone(), 'cube');
+    s.color.setScalar(0.3);
+    s.envMapIntensity = 0.4;
+    return s;
+  });
+
   /* winning */
-  const sparks = new THREE.Points(
-    new THREE.BufferGeometry(),
-    new THREE.PointsMaterial({ size: 0.28, map: haloTex, color: '#ffd37a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
-  );
-  sparks.visible = false;
-  sparks.frustumCulled = false;
-  scene.add(sparks);
   let wonMat = null;
   const dim = (k) => cubeMats.forEach((m) => m.color.setScalar(k));
   const celebrate = (line) => {
@@ -1382,24 +1547,10 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       wonMat.emissiveIntensity = t * 1.1;
       dim(1 - t * 0.62); // the rest of the board steps back
     });
-    const r = rand(1);
-    const seeds = Array.from({ length: 150 }, (_, i) => {
-      const p = cellPos(line[i % line.length]);
-      return [p.x, p.z, r() * 6.28, 0.4 + r() * 2.2, 2.5 + r() * 5, r() * 0.35];
-    });
-    const buf = new Float32Array(seeds.length * 3);
-    sparks.geometry.setAttribute('position', new THREE.BufferAttribute(buf, 3));
-    sparks.visible = !still;
-    tween(2600, (t) => {
-      seeds.forEach(([x, z, a, out, up, wait], i) => {
-        const u = Math.max(0, (t - wait) / (1 - wait));
-        const e = 1 - (1 - u) ** 3;
-        buf.set(u ? [x + Math.cos(a) * out * e, REST + up * e - u * u * 2.4, z + Math.sin(a) * out * e] : [0, -9, 0], i * 3);
-      });
-      sparks.geometry.attributes.position.needsUpdate = true;
-      sparks.material.opacity = Math.min(1, (1 - t) * 2);
-    }, { delay: 350, curve: (t) => t }).then(() => (sparks.visible = false));
-    if (still) sparks.visible = false;
+    // the candles leap up while the lamp drops back, so the line is what's lit
+    tween(900, (t) => (mood.hush = t), { quiet: true });
+    if (!still) flare(1.5, 2600);
+    fx.winLine(cellPos(line[0]), cellPos(line[line.length - 1]));
   };
 
   function clearMarks() {
@@ -1407,26 +1558,35 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     markLast(null);
     setGhost(null);
     setCursor(null);
-    sparks.visible = false;
   }
 
   /* ---------- camera ---------- */
 
+  let flight = null;
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = !still;
   controls.dampingFactor = 0.08;
-  controls.minPolarAngle = 0.02;
+  controls.minPolarAngle = 0.0001;
   controls.maxPolarAngle = 1.46;
   controls.minDistance = 7;
   controls.zoomToCursor = true;
   controls.screenSpacePanning = false;
   controls.addEventListener('change', () => (dirty = true));
-  controls.addEventListener('start', () => (flight = null));
+  controls.addEventListener('start', () => {
+    if (!flight) return;
+    const { end } = flight;
+    flight = null;
+    settle({ ...end, position: camera.position, target: controls.target });
+  });
 
-  const VIEWS = { table: [-0.3, 0.84], above: [0, 0.02], low: [-0.62, 1.3] };
+  // flat is the 2D view: straight down through a very long lens, so there is no perspective
+  const VIEWS = { table: [-0.3, 0.84], flat: [0, 0.0001], low: [-0.62, 1.3] };
+  const LENS = 30;
+  const LONG_LENS = 4;
   let inset = { top: 0.12, bottom: 0.16 };
   /** Where the camera has to be for the whole board to fit the screen. */
   const framing = (view) => {
+    const fov = view === 'flat' ? LONG_LENS : LENS;
     let [az, polar] = VIEWS[view];
     if (portrait && view === 'table') [az, polar] = [az * 0.4, 0.62]; // squarer and steeper, so it fills a narrow screen
     const dir = new THREE.Vector3().setFromSphericalCoords(1, polar, az);
@@ -1438,23 +1598,39 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       // look a little past the cubes, so the room shows above the far edge
       const away = Math.max(13, N * 0.8) * Math.max(1, 1.1 / camera.aspect);
       target.addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -away * 0.22);
-      return { target, position: target.clone().addScaledVector(dir, away * 1.2) };
+      return { fov, target, position: target.clone().addScaledVector(dir, away * 1.2) };
     }
     const e = N / 2 + (portrait ? 2 : view === 'table' ? 2.5 : 2.3);
+    const box = { x0: -e, x1: e, z0: -e, z1: e };
+    if (portrait && N > 12 && cubes.size) {
+      // a narrow screen can't show 20 squares at a readable size: frame the cubes and the room to play round them
+      const p = [...cubes.keys()].map((k) => cellPos(k));
+      const fit = (vals) => {
+        const mid = (Math.min(...vals) + Math.max(...vals)) / 2;
+        const half = Math.min(e, Math.max(5.5, (Math.max(...vals) - Math.min(...vals)) / 2 + 2));
+        const c = THREE.MathUtils.clamp(mid, half - e, e - half);
+        return [c - half, c + half];
+      };
+      [box.x0, box.x1] = fit(p.map((v) => v.x));
+      [box.z0, box.z1] = fit(p.map((v) => v.z));
+    }
+    const centre = new THREE.Vector3((box.x0 + box.x1) / 2, 0, (box.z0 + box.z1) / 2);
     const up = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), az);
-    const corners = [[-e, -e], [e, -e], [e, e], [-e, e]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+    const corners = [[box.x0, box.z0], [box.x1, box.z0], [box.x1, box.z1], [box.x0, box.z1]].map(([x, z]) => new THREE.Vector3(x, 0, z));
     const probe = camera.clone();
+    probe.fov = fov;
+    probe.updateProjectionMatrix();
     let lo = 5;
-    let hi = 160;
+    let hi = view === 'flat' ? 1200 : 160;
     let shift = 0;
     for (let i = 0; i < 26; i++) {
       const d = i < 25 ? (lo + hi) / 2 : hi;
       let top, bottom, p;
-      target.set(0, 0, 0);
+      target.copy(centre);
       shift = 0;
       // slide the target until the board sits midway between the panels
       for (let j = 0; j < 6; j++) {
-        target.addScaledVector(up, (shift * Math.tan((camera.fov * Math.PI) / 360) * d) / Math.max(0.35, Math.cos(polar)));
+        target.addScaledVector(up, (shift * Math.tan((fov * Math.PI) / 360) * d) / Math.max(0.35, Math.cos(polar)));
         probe.position.copy(target).addScaledVector(dir, d);
         probe.lookAt(target);
         probe.updateMatrixWorld();
@@ -1467,10 +1643,29 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       if (ok) hi = d;
       else lo = d;
     }
-    return { target, position: target.clone().addScaledVector(dir, hi) };
+    return { fov, target, position: target.clone().addScaledVector(dir, hi) };
   };
-  let flight = null;
   const orbitOf = (f) => new THREE.Spherical().setFromVector3(f.position.clone().sub(f.target));
+  // changes the lens; the near and far limits follow, to keep depth precise
+  const zoomLens = (fov, dist) => {
+    camera.fov = fov;
+    camera.near = Math.max(0.5, dist - 45);
+    camera.far = Math.max(160, dist * 1.3 + 60);
+    camera.updateProjectionMatrix();
+    ground.visible = fov < 12;
+  };
+  const settle = (end) => {
+    const flatView = end.fov < LENS;
+    const d = end.position.distanceTo(end.target);
+    controls.enableRotate = !flatView;
+    controls.mouseButtons.LEFT = flatView ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+    controls.touches.ONE = flatView ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+    controls.minDistance = flatView ? d * 0.2 : 7;
+    controls.maxDistance = flatView ? d * (portrait ? 2.6 : 1.3) : 75 / Math.min(1, camera.aspect);
+    controls.enabled = true;
+    zoomLens(end.fov, d);
+    dust.visible = !still && !flatView;
+  };
   const fly = (view, ms = 1100, from) => {
     const end = framing(view);
     const b = orbitOf(end);
@@ -1478,13 +1673,18 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       flight = null;
       controls.target.copy(end.target);
       camera.position.copy(end.position);
+      settle(end);
       dirty = true;
       return;
     }
     const start = from || { target: controls.target.clone(), position: camera.position.clone() };
     const a = orbitOf(start);
     a.theta = b.theta + Math.atan2(Math.sin(a.theta - b.theta), Math.cos(a.theta - b.theta));
-    flight = { a, b, t0: start.target.clone(), t1: end.target, start: performance.now(), ms };
+    // changing lens is one move that can't be interrupted halfway
+    if (end.fov !== camera.fov) controls.enabled = false;
+    controls.minDistance = 0;
+    controls.maxDistance = Infinity;
+    flight = { a, b, t0: start.target.clone(), t1: end.target, start: performance.now(), ms, f0: camera.fov, end };
   };
   const opening = () => {
     const end = framing('table');
@@ -1502,7 +1702,6 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    controls.maxDistance = 75 / Math.min(1, camera.aspect);
     const was = portrait;
     portrait = w / h < 0.95;
     dirty = true;
@@ -1544,8 +1743,8 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     // if the device struggles, draw fewer pixels rather than dropping frames
     if (gap > 26 && gap < 400) slow++;
     else slow = Math.max(0, slow - 0.6);
-    if (slow > 45 && ratio > 1) {
-      ratio = Math.max(1, ratio - 0.25);
+    if (slow > 45 && ratio > (lite ? 1.25 : 1)) {
+      ratio = Math.max(lite ? 1.25 : 1, ratio - 0.25);
       renderer.setPixelRatio(ratio);
       resize();
       slow = 0;
@@ -1554,10 +1753,18 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       const t = Math.min(1, (now - flight.start) / flight.ms);
       const e = ease.inOut(Math.max(0, t));
       const { a, b } = flight;
-      const s = new THREE.Spherical(a.radius + (b.radius - a.radius) * e, a.phi + (b.phi - a.phi) * e, a.theta + (b.theta - a.theta) * e);
+      const half = (f) => Math.tan((f * Math.PI) / 360);
+      const fov = flight.f0 + (flight.end.fov - flight.f0) * e;
+      // keep the board the same size on screen while the lens changes
+      const seen = a.radius * half(flight.f0) + (b.radius * half(flight.end.fov) - a.radius * half(flight.f0)) * e;
+      const s = new THREE.Spherical(seen / half(fov), a.phi + (b.phi - a.phi) * e, a.theta + (b.theta - a.theta) * e);
       controls.target.lerpVectors(flight.t0, flight.t1, e);
       camera.position.setFromSpherical(s).add(controls.target);
-      if (t >= 1) flight = null;
+      zoomLens(fov, s.radius);
+      if (t >= 1) {
+        settle(flight.end);
+        flight = null;
+      }
       dirty = true;
     }
     controls.update();
@@ -1570,29 +1777,36 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       if (now < t.start) continue;
       const k = Math.min(1, (now - t.start) / t.ms);
       t.step(t.curve(k));
-      shadowsDirty = dirty = true;
+      dirty = true;
+      if (!t.quiet) shadowsDirty = true;
       if (k === 1) {
         tweens.delete(t);
         t.done();
       }
     }
-    backdrop.position.copy(camera.position);
+    lamp.intensity = 6.6 * (1 - mood.hush * 0.3);
+    if (fx.step(Math.min(0.05, gap / 1000), canvas.height)) dirty = true;
     const time = now / 1000;
     if (!still) {
       backdrop.material.uniforms.time.value = time % 600;
-      backdrop.material.uniforms.fire.value = 0.9 + 0.1 * Math.sin(time * 1.9) * Math.sin(time * 0.83 + 1) + 0.04 * Math.sin(time * 5.3);
+      backdrop.material.uniforms.fire.value = 0.9 + 0.1 * Math.sin(time * 1.9) * Math.sin(time * 0.83 + 1) + 0.04 * Math.sin(time * 5.3) + mood.flare * 0.5;
       const flick = (s) => 0.88 + 0.12 * Math.sin(time * 7.3 + s) * Math.sin(time * 3.1 + s * 2) + 0.05 * Math.sin(time * 17 + s);
       candles.forEach((c) => {
         c.mat.uniforms.time.value = time;
-        c.halo.material.opacity = flick(c.seed);
+        c.halo.material.opacity = Math.min(1, flick(c.seed) * (1 + mood.flare * 0.5));
+        c.halo.scale.setScalar(7 + mood.flare * 3);
+        c.flame.scale.set(0.82 + mood.flare * 0.16, 1.35 + mood.flare * 0.75, 1);
       });
-      candleLights[0].intensity = 26 * flick(0);
-      candleLights[1].intensity = 20 * flick(7);
+      candleLights[0].intensity = 26 * flick(0) * (1 + mood.flare * 1.5);
+      candleLights[1].intensity = 20 * flick(7) * (1 + mood.flare * 1.5);
+      statuses.forEach((s) => s.warded && (s.warded.userData.turn.rotation.y = time * 0.9));
+      aimMat.opacity = 0.78 + Math.sin(time * 7) * 0.22;
       ringMat.opacity = 0.72 + Math.sin(time * 3.2) * 0.22;
       dust.rotation.y = time * 0.012;
       dust.position.y = Math.sin(time * 0.2) * 0.4;
       if (selected && cubes.get(selected) && !tweens.size) {
-        cubes.get(selected).position.y = REST + 0.62 + Math.sin(time * 2.6) * 0.035;
+        cubes.get(selected).position.y = REST + LIFT + Math.sin(time * 2.6) * 0.045;
+        cubes.get(selected).rotation.z = Math.sin(time * 1.9) * 0.05;
         shadowsDirty = true;
       }
       dirty = true;
@@ -1602,14 +1816,23 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     }
     if (!dirty) return;
     renderer.shadowMap.needsUpdate = shadowsDirty;
+    const nudge = new THREE.Vector3();
+    if (mood.shake > 0.002) {
+      nudge.set(Math.sin(now * 0.09), Math.sin(now * 0.11 + 1), 0).multiplyScalar(mood.shake * (camera.fov / 30)).applyQuaternion(camera.quaternion);
+      mood.shake *= Math.exp(-gap / 90);
+    } else mood.shake = 0;
+    camera.position.add(nudge);
+    backdrop.position.copy(camera.position);
+    backdrop.scale.setScalar(Math.max(1, camera.near * 0.2));
     renderer.render(scene, camera);
+    camera.position.sub(nudge);
     dirty = shadowsDirty = false;
   };
   resize();
   requestAnimationFrame(frame);
 
   return {
-    build, setCubes, place, move, select, refuse, setMarks, markLast, setCursor, setGhost, celebrate,
+    build, setCubes, place, move, select, refuse, cast, setStatus, setMarks, markLast, setCursor, setGhost, celebrate,
     pick, fly, opening, resize,
     setInset: (i) => (inset = i),
     stats: () => ({ ratio, ...renderer.info.render, textures: renderer.info.memory.textures })
