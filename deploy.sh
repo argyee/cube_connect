@@ -27,6 +27,7 @@ fi
 REPO="${IMAGE%:*}"
 [ "$REPO" = "$IMAGE" ] && IMAGE="${IMAGE}:latest"
 ROLLBACK="${REPO}:rollback"
+RUNNING="${REPO}:running" # holds the live build while the new one is made
 
 # True once the running container answers /health with 200
 healthy() {
@@ -75,22 +76,33 @@ echo "📥 Pulling main..."
 git pull --ff-only origin main
 COMMIT="$(git rev-parse --short HEAD)"
 
-# 2. Build the new image while the current one keeps serving
+# 2. Tag the running build before building. The build takes over the name the
+#    live image had, and Docker may delete an image that is left without one.
+RUNNING_ID="$(docker inspect --type container --format '{{.Image}}' "$SERVICE" 2>/dev/null || true)"
+SAVED=""
+if [ -z "$RUNNING_ID" ]; then
+  echo "ℹ️  No running container found, so there is no build to save."
+elif docker tag "$RUNNING_ID" "$RUNNING" 2>/dev/null; then
+  SAVED=1
+else
+  echo "⚠️  The running build's image is gone, so it can't be saved. $ROLLBACK stays as it is." >&2
+fi
+
+# 3. Build the new image while the current one keeps serving
 echo "🔨 Building $COMMIT (the site stays up)..."
 docker compose build "$SERVICE"
-BUILT_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
-
-# 3. Keep the running build as the rollback
-RUNNING_ID="$(docker inspect --format '{{.Image}}' "$SERVICE" 2>/dev/null || true)"
-if [ -n "$RUNNING_ID" ] && [ "$RUNNING_ID" = "$BUILT_ID" ]; then
+# Every build gets a new image id, even from unchanged code, so compare contents
+contents() { docker image inspect --format '{{json .RootFS.Layers}} {{json .Config}}' "$1"; }
+if [ -n "$SAVED" ] && [ "$(contents "$RUNNING")" = "$(contents "$IMAGE")" ]; then
+  docker tag "$RUNNING" "$IMAGE" # the live image gets its name back
+  docker rmi "$RUNNING" >/dev/null
   echo "ℹ️  The running container already uses this build. Nothing to swap."
   exit 0
 fi
-if [ -n "$RUNNING_ID" ]; then
-  docker tag "$RUNNING_ID" "$ROLLBACK"
+if [ -n "$SAVED" ]; then
+  docker tag "$RUNNING" "$ROLLBACK"
+  docker rmi "$RUNNING" >/dev/null
   echo "💾 Saved the running build as $ROLLBACK"
-else
-  echo "ℹ️  No running container found, so there is no build to roll back to."
 fi
 
 # 4. Swap to the new build (a few seconds of downtime)
