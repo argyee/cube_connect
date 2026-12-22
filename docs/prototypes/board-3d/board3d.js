@@ -1382,7 +1382,6 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   let last = 0;
   const frame = (now) => {
     requestAnimationFrame(frame);
-    if (document.hidden) return;
     const gap = now - last;
     last = now;
     // if the device struggles, draw fewer pixels rather than dropping frames
