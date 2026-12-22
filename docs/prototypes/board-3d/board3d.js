@@ -91,6 +91,54 @@ const METAL = /* glsl */ `
   void main(){ float s=fbm(vUv*9.), k=smoothstep(.72,.8,vn(vUv*vec2(9.,420.)))*.07+smoothstep(.75,.82,vn(vUv.yx*vec2(7.,390.)+5.))*.05;
     gl_FragColor=vec4(1.,clamp(.24+s*.42+k,0.,1.),1.,1.); }`;
 
+// The room round the table, seen far out of focus. x is the compass direction
+// (0 is straight ahead), y the height above the horizon, both in radians.
+// rgb is the room by its own dim light, alpha is how much firelight lands there.
+const ROOM = /* glsl */ `
+  float sBox(vec2 p,vec2 c,vec2 h,float b){ vec2 d=abs(p-c)-h; return smoothstep(b,-b,d.x)*smoothstep(b,-b,d.y); }
+  void main(){
+    float a=(vUv.x-.5)*6.2831, e=(vUv.y-.5)*3.1416+.12; vec2 p=vec2(a,e);
+    float floorY=-.33, wall=smoothstep(floorY-.02,floorY+.02,e);
+    // stone wall, faintly coursed
+    vec2 s=vec2(a*13.,e*24.); s.x+=.5*mod(floor(s.y),2.); vec2 f=abs(fract(s)-.5);
+    float course=1.-.22*smoothstep(.25,.5,max(f.x,f.y));
+    vec3 c=vec3(.024,.0125,.0062)*(.65+.7*fbm(vec2(a*3.,e*4.)+7.))*course;
+    // floorboards running away from the table
+    vec3 boards=vec3(.022,.013,.008)*(.7+.6*vn(vec2(a*16.,3.)))*(1.-.45*smoothstep(-.4,-1.2,e));
+    c=mix(boards,c,wall);
+    // timber: posts, a rail and the ceiling beams
+    vec3 timber=vec3(.010,.006,.004);
+    float t=0.;
+    for(int i=0;i<9;i++){ float x=-2.9+float(i)*.725; t=max(t,sBox(p,vec2(x,.1),vec2(.045,.43),.018)); }
+    t=max(t,sBox(p,vec2(0.,.30),vec2(4.,.035),.018)); t=max(t,smoothstep(.50,.56,e));
+    c=mix(c,timber,t*.9);
+    // shelf of bottles and jars on the wall behind
+    for(int i=0;i<12;i++){ float x=-.62+float(i)*.052, h=.03+.045*h21(vec2(float(i),2.));
+      c=mix(c,mix(vec3(.03,.014,.006),vec3(.012,.02,.012),h21(vec2(float(i),5.)))*.9,sBox(p,vec2(x,-.03+h),vec2(.013+.008*h21(vec2(float(i),8.)),h),.012)); }
+    c=mix(c,timber,sBox(p,vec2(-.33,-.045),vec2(.34,.014),.01));
+    // moonlit window
+    vec2 w=p-vec2(.31,.08); float arch=sBox(w,vec2(0.,-.03),vec2(.075,.15),.016);
+    arch=max(arch,smoothstep(.09,.06,length((w-vec2(0.,.11))*vec2(1.,.9))));
+    float bars=max(smoothstep(.012,.0,abs(w.x)),smoothstep(.012,.0,abs(mod(w.y+.04,.1)-.05)));
+    c+=vec3(.020,.031,.054)*arch*(1.-.7*bars)*(.7+.5*smoothstep(-.15,.2,w.y));
+    c+=vec3(.003,.005,.009)*exp(-dot(w,w)*30.);
+    // hearth: dark surround, bright mouth, light spilling over wall and floor
+    vec2 q=p-vec2(.60,.04);
+    c=mix(c,vec3(.016,.010,.007),sBox(q,vec2(0.,.02),vec2(.19,.17),.02));
+    c=mix(c,timber,sBox(q,vec2(0.,.20),vec2(.23,.018),.012));
+    float mouth=sBox(q,vec2(0.,-.045),vec2(.105,.085),.03);
+    float glowW=exp(-dot(q*vec2(1.,1.25),q*vec2(1.,1.25))*5.);
+    vec2 r=p-vec2(.60,-.62); float spill=exp(-dot(r*vec2(1.1,1.5),r*vec2(1.1,1.5))*3.)*(1.-wall);
+    float shade=1.-.75*max(t*wall,sBox(q,vec2(0.,.20),vec2(.23,.018),.012));
+    float fire=glowW*.062*shade*(wall>.5?course:1.)+spill*.075*(.75+.5*vn(vec2(a*16.,3.)))+mouth*(.35+.65*fbm(vec2(a*20.,e*14.)))*.5*smoothstep(.06,-.12,q.y);
+    // barrels and a stool as soft shapes in front of the light
+    float dark=smoothstep(.085,.06,length((p-vec2(.90,-.28))*vec2(1.,.8)));
+    dark=max(dark,smoothstep(.07,.045,length((p-vec2(1.02,-.31))*vec2(1.,.85))));
+    dark=max(dark,max(sBox(p,vec2(1.32,-.30),vec2(.07,.014),.012),max(sBox(p,vec2(1.27,-.38),vec2(.010,.08),.01),sBox(p,vec2(1.37,-.38),vec2(.010,.08),.01))));
+    c=mix(c,vec3(.007,.004,.003),dark*.9); fire*=1.-dark*.85;
+    gl_FragColor=vec4(c,fire);
+  }`;
+
 const makeBaker = (renderer) => {
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -596,7 +644,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   renderer.setPixelRatio(ratio);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#000'); // the table fades into it
+  scene.background = new THREE.Color('#000');
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 160);
 
   const bake = makeBaker(renderer);
@@ -663,7 +711,7 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
           vec4 self=occAt(vWp.xz); ao=1.-.72*max(n.a,self.a*.8); bounce=n.rgb*(1.-self.a)*.16;`,
         table: `vec2 q=abs(vWp.xz)-boardOut; float d=length(max(q,0.))+min(max(q.x,q.y),0.);
           ao=mix(.18,1.,smoothstep(-.1,2.6,d));
-          float far=1.-smoothstep(3.,26.,d); ao*=far; reflectedLight.directDiffuse*=far;`
+          float far=1.-.72*smoothstep(2.,13.,d); ao*=far; reflectedLight.directDiffuse*=far;`
       }[kind];
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
@@ -695,6 +743,11 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     felt: new THREE.MeshStandardMaterial({ color: '#2b1710', roughness: 0.95 }),
     brass: new THREE.MeshStandardMaterial({ color: '#e0ad55', metalness: 1, roughness: 0.62, roughnessMap: patina }),
     table: withOcclusion(new THREE.MeshStandardMaterial({ ...oak, color: '#c9b3a2', normalScale: new THREE.Vector2(0.4, 0.4) }), 'table'),
+    tableEdge: new THREE.MeshStandardMaterial({ ...oak, color: '#8b7768' }),
+    pewter: new THREE.MeshStandardMaterial({ color: '#8f8a80', metalness: 1, roughness: 0.75, roughnessMap: patina }),
+    ale: new THREE.MeshStandardMaterial({ color: '#2a1204', roughness: 0.12 }),
+    parchment: new THREE.MeshStandardMaterial({ color: '#a98d5e', roughness: 0.9, side: THREE.DoubleSide }),
+    ribbon: new THREE.MeshStandardMaterial({ color: '#4d1410', roughness: 0.6, side: THREE.DoubleSide }),
     wax: new THREE.MeshPhysicalMaterial({ color: '#f1dcb4', roughness: 0.5, emissive: '#ff8a2a', emissiveIntensity: 0.16, sheen: 0.4 }),
     wick: new THREE.MeshBasicMaterial({ color: '#1a0c05' })
   };
@@ -714,15 +767,103 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     return m;
   });
 
+  /* the tavern beyond the table: always far away, so it moves with the camera */
+  const backdrop = new THREE.Mesh(
+    new THREE.SphereGeometry(10, 48, 32),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false,
+      uniforms: { room: { value: bake(ROOM, {}, 1024, true, THREE.ClampToEdgeWrapping) }, time: { value: 0 }, fire: { value: 1 } },
+      vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying vec3 vD; uniform sampler2D room; uniform float time,fire; ${NOISE}
+        void main(){ vec3 d=normalize(vD); float a=atan(d.x,-d.z), e=asin(clamp(d.y,-1.,1.));
+          vec4 t=texture2D(room,vec2(a/6.2831+.5,e/3.1416+.5));
+          vec3 c=t.rgb+t.a*fire*vec3(1.,.36,.085);
+          // distant candles and a lantern, as out-of-focus discs
+          for(int i=0;i<11;i++){ float k=float(i); 
+            vec2 at=vec2(-2.75+k*.52+h21(vec2(k,1.))*.3,-.15+h21(vec2(k,4.))*.22);
+            float size=.016+.017*h21(vec2(k,9.)); float r=length((vec2(a,e)-at)*vec2(cos(e),1.))/size;
+            float slow=.8+.2*sin(time*(.5+h21(vec2(k,6.))*.6)+k*2.4);
+            c+=vec3(1.,.56,.2)*slow*(.055+.10*h21(vec2(k,3.)))*(smoothstep(1.,.8,r)*(.75+.25*r)+.10*exp(-r*r*.12)); }
+          gl_FragColor=vec4(c,1.);
+          #include <colorspace_fragment>
+          gl_FragColor.rgb+=(h21(gl_FragCoord.xy*.013+fract(time))-.5)/170.; // hides banding in the dark
+        }`
+    })
+  );
+  backdrop.renderOrder = -10;
+  backdrop.frustumCulled = false;
+  scene.add(backdrop);
+
   /* table */
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2), mats.table);
-  table.position.y = TABLE;
-  table.receiveShadow = true;
-  {
-    const uv = table.geometry.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (170 / 26), uv.getY(i) * (170 / 26));
-  }
-  scene.add(table);
+  const addTable = (hx, hz) => {
+    const top = new THREE.PlaneGeometry(hx * 2, hz * 2).rotateX(-Math.PI / 2);
+    const uv = top.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ((hx * 2) / 26), uv.getY(i) * ((hz * 2) / 26));
+    const m = new THREE.Mesh(top, mats.table);
+    m.position.y = TABLE;
+    m.receiveShadow = true;
+    const edge = new THREE.Mesh(sweep(hx, hz, [...arc(0, TABLE - 0.35, 0.35, 0.35, 90, 0, 8), [0.35, TABLE - 1.1], [0.2, TABLE - 1.25], [0.2, TABLE - 2.2]], { scale: 26 }), mats.tableEdge);
+    fixed.add(m, edge);
+  };
+
+  /* a few things left on the table, well clear of the board */
+  const turned = (pts, mat) => new THREE.Mesh(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), 48), mat);
+  const setDown = (parts, x, z, turn = 0) => {
+    const g = new THREE.Group();
+    parts.forEach((m) => {
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+    });
+    g.position.set(x, TABLE, z);
+    g.rotation.y = turn;
+    fixed.add(g);
+  };
+  const addTankard = (x, z) => {
+    const body = turned([[0, 0], [1.02, 0], [1.08, 0.08], [1.04, 0.2], [0.93, 0.32], [0.9, 1.1], [0.94, 1.16], [0.94, 1.26], [0.89, 1.32], [0.84, 2.25], [0.9, 2.33], [0.88, 2.4], [0.8, 2.36], [0.79, 1.9]], mats.pewter);
+    const ale = new THREE.Mesh(new THREE.CircleGeometry(0.8, 40).rotateX(-Math.PI / 2), mats.ale);
+    ale.position.y = 2.05;
+    const curve = new THREE.CatmullRomCurve3([[0.84, 2.05], [1.35, 2.12], [1.68, 1.7], [1.6, 1.05], [1.25, 0.6], [0.9, 0.55]].map(([a, b]) => new THREE.Vector3(a, b, 0)));
+    setDown([body, ale, new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.11, 10), mats.pewter)], x, z, -0.7);
+  };
+  const addMap = (x, z, turn) => {
+    // a sheet rolled up: a spiral seen from its ends
+    const spiral = [];
+    for (let i = 0; i <= 90; i++) {
+      const a = (i / 90) * Math.PI * 6.4;
+      const r = 0.2 + (i / 90) * 0.24;
+      spiral.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+    const pos = [];
+    const idx = [];
+    spiral.forEach(([y, w], i) => {
+      pos.push(-2.5, y, w, 2.5, y, w);
+      if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const roll = new THREE.Mesh(geo, mats.parchment);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.455, 0.455, 0.3, 32, 1, true).rotateZ(Math.PI / 2), mats.ribbon);
+    const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.07, 20), mats.ribbon);
+    seal.position.y = 0.47;
+    [roll, band, seal].forEach((m) => (m.position.y += 0.45));
+    setDown([roll, band, seal], x, z, turn);
+  };
+  const addCoins = (x, z) => {
+    const r = rand(12);
+    const coin = turned([[0, 0.035], [0.2, 0.035], [0.23, 0.05], [0.27, 0.05], [0.285, 0.035], [0.285, 0], [0, 0]].reverse(), mats.brass).geometry;
+    const at = [];
+    for (let i = 0; i < 6; i++) at.push([(r() - 0.5) * 0.05, i * 0.05, (r() - 0.5) * 0.05, 0]);
+    for (let i = 0; i < 3; i++) at.push([0.62 + (r() - 0.5) * 0.05, i * 0.05, 0.22 + (r() - 0.5) * 0.05, 0]);
+    at.push([-0.55, 0, 0.35, 0], [0.2, 0, 0.75, 0], [-0.35, 0, -0.45, 0], [1.15, 0, -0.15, 0], [0.75, 0, -0.55, 0]);
+    setDown(at.map(([cx, y, cz, lean]) => {
+      const m = new THREE.Mesh(coin, mats.brass);
+      m.position.set(cx, y, cz);
+      m.rotation.z = lean;
+      return m;
+    }), x, z);
+  };
 
   /* candles */
   const flameMat = new THREE.ShaderMaterial({
@@ -988,8 +1129,20 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
     candleLights[0].position.set(-cxx + 0.8, 4.6, cz + 0.3);
     candleLights[1].position.set(cxx, 3.7, cz + 0.2);
 
+    if (portrait) {
+      addTable(H + 9, H + 13);
+      addTankard(0.4, cz - 0.6);
+      addMap(-H * 0.35, off + 4.4, 0.22);
+      addCoins(H * 0.55, off + 3.6);
+    } else {
+      addTable(H + FRAME_OUT + 10, H + FRAME_OUT + 7);
+      addTankard(H + FRAME_OUT + 7.6, -H + 1.6);
+      addMap(-H * 1.12, H + FRAME_OUT + 2.7, 0.2);
+      addCoins(H * 0.98, H + FRAME_OUT + 2.3);
+    }
+
     lamp.position.set(-13, 10.5, -5.4);
-    const reach = H + 6;
+    const reach = H + (lite ? 8 : 10);
     Object.assign(lamp.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 60 });
     lamp.shadow.camera.updateProjectionMatrix();
     dirty = shadowsDirty = true;
@@ -1262,14 +1415,14 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
   controls.enableDamping = !still;
   controls.dampingFactor = 0.08;
   controls.minPolarAngle = 0.02;
-  controls.maxPolarAngle = 1.36;
+  controls.maxPolarAngle = 1.46;
   controls.minDistance = 7;
   controls.zoomToCursor = true;
   controls.screenSpacePanning = false;
   controls.addEventListener('change', () => (dirty = true));
   controls.addEventListener('start', () => (flight = null));
 
-  const VIEWS = { table: [-0.3, 0.84], above: [0, 0.02], low: [-0.62, 1.2] };
+  const VIEWS = { table: [-0.3, 0.84], above: [0, 0.02], low: [-0.62, 1.3] };
   let inset = { top: 0.12, bottom: 0.16 };
   /** Where the camera has to be for the whole board to fit the screen. */
   const framing = (view) => {
@@ -1281,7 +1434,10 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
       const mean = new THREE.Vector3();
       cubes.forEach((m) => mean.add(m.position));
       if (cubes.size) target.copy(mean.divideScalar(cubes.size)).setY(0);
-      return { target, position: target.clone().addScaledVector(dir, Math.max(13, N * 0.85) * Math.max(1, 1.1 / camera.aspect)) };
+      // look a little past the cubes, so the room shows above the far edge
+      const away = Math.max(13, N * 0.8) * Math.max(1, 1.1 / camera.aspect);
+      target.addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -away * 0.22);
+      return { target, position: target.clone().addScaledVector(dir, away * 1.2) };
     }
     const e = N / 2 + (portrait ? 2 : view === 'table' ? 2.5 : 2.3);
     const up = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), az);
@@ -1419,8 +1575,11 @@ export function createBoard3D(canvas, { lite = false, still = false } = {}) {
         t.done();
       }
     }
+    backdrop.position.copy(camera.position);
     const time = now / 1000;
     if (!still) {
+      backdrop.material.uniforms.time.value = time % 600;
+      backdrop.material.uniforms.fire.value = 0.9 + 0.1 * Math.sin(time * 1.9) * Math.sin(time * 0.83 + 1) + 0.04 * Math.sin(time * 5.3);
       const flick = (s) => 0.88 + 0.12 * Math.sin(time * 7.3 + s) * Math.sin(time * 3.1 + s * 2) + 0.05 * Math.sin(time * 17 + s);
       candles.forEach((c) => {
         c.mat.uniforms.time.value = time;
