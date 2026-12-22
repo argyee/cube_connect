@@ -418,7 +418,7 @@ Shown only when a device can't draw the 3D table (`GameBoard.jsx`). A walnut boa
 
 ### The table (2D and 3D)
 Both views are one three.js scene, `client/src/components/board3d/table.js`: a carved oak board with brass corners on a candlelit tavern table, each player's unused cubes in a felt-lined tray, and a dim, out-of-focus room behind. 2D looks straight down through a long lens, so squares are square; 3D sits across the table, with a Close-up tool. Switching flies the camera.
-- **Cubes:** the pure player colour with steel corners and a bone emblem per player (compass, shield, dragon, moon, eye, rose), so players are told apart without colour.
+- **Cubes:** the pure player colour with steel corners and a bone emblem per player (compass, shield, dragon, sun, moon, rose), so players are told apart without colour.
 - **Marks:** small gold diamonds on squares you can place on, gold rings for moves, spell-coloured bands on targets, a yellow band on cubes that would be cut off, and other players' picks, drags and pings in their colour with a name tag.
 - **Light, not discs:** candle glows are soft gradients. Nothing in the background has a hard bright edge.
 - **Phones:** heavier emblems, fewer pixels and particles; the camera frames the cubes and moves only when they near the edge.
